@@ -1,0 +1,119 @@
+.ib-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 14px;
+  background: #181b23;
+  border-bottom: 1px solid #262b36;
+}
+
+.ib-menu-group {
+  display: flex;
+  gap: 0;
+}
+
+.ib-brand {
+  font-size: 14px;
+  font-weight: 600;
+  color: #eaf0ff;
+  letter-spacing: 0.5px;
+}
+
+.ib-spacer {
+  flex: 1;
+}
+
+.ib-toolbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  color: #cfd6e4;
+  background: #232936;
+  border: 1px solid #303849;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ib-toolbar button:hover {
+  background: #2b3242;
+}
+
+.ib-tool-group {
+  display: flex;
+  gap: 6px;
+  padding: 3px;
+  background: #11141b;
+  border: 1px solid #262b36;
+  border-radius: 8px;
+}
+
+.ib-tool-group button {
+  background: transparent;
+  border-color: transparent;
+}
+
+.ib-tool-group button.is-active,
+.ib-play {
+  background: #2f6fed;
+  border-color: #4d8bff;
+  color: #fff;
+}
+
+.ib-settings {
+  height: auto;
+  padding: 5px 8px;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid #2b3240;
+  border-radius: 0;
+}
+
+.ib-toolbar .ib-settings {
+  padding: 5px 8px;
+  color: #cfd6e4;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid #2b3240;
+  border-radius: 0;
+}
+
+.ib-toolbar .ib-settings:hover {
+  background: transparent;
+}
+
+.ib-settings .ib-caret {
+  color: #6d768a;
+  font-size: 10px;
+}
+
+.ib-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #8b93a7;
+  font-size: 12px;
+}
+
+.ib-field input,
+.ib-field select {
+  width: 62px;
+  padding: 4px 6px;
+  color: #dfe3ec;
+  background: #0f1218;
+  border: 1px solid #2b3240;
+  border-radius: 6px;
+  outline: none;
+}
+
+.ib-field input:focus,
+.ib-field select:focus {
+  border-color: #3f7bff;
+}
+
+.ib-ghost {
+  background: transparent;
+}

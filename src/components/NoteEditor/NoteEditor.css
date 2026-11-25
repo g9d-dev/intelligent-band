@@ -1,0 +1,269 @@
+.ib-note-editor {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  background: #0f1218;
+}
+
+.ib-note-editor-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #55607a;
+  text-align: center;
+  padding: 20px;
+}
+
+.ib-note-editor-empty strong {
+  color: #55607a;
+  font-size: 14px;
+}
+
+.ib-note-editor-empty span {
+  color: #3f4a5e;
+  font-size: 12px;
+}
+
+.ib-empty-icon {
+  font-size: 44px;
+  opacity: 0.45;
+}
+
+.ib-ed-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  background: #151922;
+  border-bottom: 1px solid #262b36;
+  font-size: 12px;
+}
+
+.ib-ed-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.ib-ed-head strong {
+  color: #e8eefc;
+  font-size: 13px;
+}
+
+.ib-ed-meta {
+  color: #7b8499;
+  font-size: 11px;
+}
+
+.ib-ed-spacer {
+  flex: 1;
+}
+
+.ib-mini {
+  padding: 3px 10px;
+  color: #cfd6e4;
+  font-size: 11px;
+  background: #232936;
+  border: 1px solid #303849;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ib-mini:hover {
+  background: #2b3242;
+}
+
+.ib-mini-danger {
+  color: #ff8b9b;
+  border-color: #5a2a33;
+}
+
+.ib-mini-danger:hover {
+  background: #3a1a20;
+}
+
+.ib-ed-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+.ib-roll {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  background: #0c0f14;
+}
+
+.ib-roll-inner {
+  display: flex;
+  align-items: flex-start;
+  width: max-content;
+}
+
+.ib-keys {
+  position: sticky;
+  left: 0;
+  z-index: 30;
+  flex: 0 0 56px;
+  background: #161a22;
+  border-right: 1px solid #262b36;
+}
+
+.ib-key {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 14px;
+  padding-right: 6px;
+  color: #7c8598;
+  font-size: 9px;
+  background: #1a1f29;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.ib-key.is-black {
+  color: #5b6478;
+  background: #12161d;
+}
+
+.ib-note-grid {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background-color: #0c0f14;
+  cursor: crosshair;
+}
+
+.ib-note {
+  position: absolute;
+  z-index: 1;
+  border-radius: 3px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  cursor: grab;
+}
+
+.ib-note:hover {
+  filter: brightness(1.35);
+}
+
+.ib-note:active {
+  cursor: grabbing;
+}
+
+.ib-note.is-selected {
+  z-index: 5;
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.75), 0 1px 4px rgba(0, 0, 0, 0.5);
+  filter: brightness(1.15);
+}
+
+.ib-note-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.ib-note-handle.is-left {
+  left: 0;
+}
+
+.ib-note-handle.is-right {
+  right: 0;
+}
+
+.ib-note-ghost {
+  z-index: 0;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+
+.ib-select-box {
+  position: fixed;
+  z-index: 20;
+  border: 1px solid #5b9dff;
+  background: rgba(91, 157, 255, 0.15);
+  pointer-events: none;
+}
+
+.ib-note-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 15;
+  width: 2px;
+  margin-left: -1px;
+  background: #ff4d76;
+  box-shadow: 0 0 8px rgba(255, 77, 118, 0.9);
+  pointer-events: none;
+}
+
+.ib-note-sidebar {
+  flex: 0 0 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 8px;
+  background: #151922;
+  border-left: 1px solid #262b36;
+  overflow: hidden;
+}
+
+.ib-sb-title {
+  color: #aab3c5;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.ib-sb-hint,
+.ib-sb-sub {
+  color: #6d768a;
+  font-size: 10px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.ib-sb-sub {
+  color: #7b8499;
+}
+
+.ib-sb-slider {
+  width: 12px;
+  height: 150px;
+  margin: 4px 0;
+  accent-color: #5b9dff;
+  cursor: pointer;
+  writing-mode: vertical-lr;
+  direction: rtl;
+}
+
+.ib-sb-input {
+  width: 100%;
+  padding: 3px 2px;
+  color: #dfe3ec;
+  font-family: inherit;
+  font-size: 12px;
+  text-align: center;
+  background: #0f1218;
+  border: 1px solid #2b3240;
+  border-radius: 4px;
+  outline: none;
+}
+
+.ib-sb-input:focus {
+  border-color: #3f7bff;
+}

@@ -1,0 +1,21 @@
+.ib-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 12;
+  flex: 0 0 auto;
+  height: 28px;
+  background: #10131a;
+  border-bottom: 1px solid #262b36;
+  cursor: pointer;
+}
+
+.ib-ruler-bar {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding-left: 6px;
+  color: #6d768a;
+  font-size: 10px;
+  line-height: 28px;
+  border-left: 1px solid #2a3140;
+}

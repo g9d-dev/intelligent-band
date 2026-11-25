@@ -1,0 +1,22 @@
+.ib-hint-toast {
+  position: fixed;
+  bottom: 22px;
+  left: 50%;
+  z-index: 999;
+  max-width: min(80vw, 640px);
+  padding: 8px 22px;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  background: rgba(47, 111, 237, 0.95);
+  border-radius: 20px;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%);
+  transition: opacity 0.3s;
+}
+
+.ib-hint-toast.is-visible {
+  opacity: 1;
+}

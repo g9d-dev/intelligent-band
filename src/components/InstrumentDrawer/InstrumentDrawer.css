@@ -1,0 +1,60 @@
+.ib-instrument-drawer {
+  position: relative;
+  z-index: 25;
+  flex: 0 0 0;
+  width: 0;
+  overflow: hidden;
+  background: #11141b;
+  border-right: 1px solid transparent;
+  transition: flex-basis 0.18s, width 0.18s;
+}
+
+.ib-workspace.drawer-open .ib-instrument-drawer {
+  flex-basis: 184px;
+  width: 184px;
+  border-right-color: #262b36;
+}
+
+.ib-drawer-inner {
+  width: 184px;
+  padding: 12px 10px;
+}
+
+.ib-drawer-title {
+  margin-bottom: 4px;
+  color: #e8eefc;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ib-drawer-note {
+  margin-bottom: 12px;
+  color: #6d768a;
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.ib-drawer-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  margin-bottom: 6px;
+  padding: 0 8px;
+  color: #cfd6e4;
+  font-size: 12px;
+  background: #1a1f29;
+  border: 1px solid #2b3240;
+  border-radius: 6px;
+  cursor: grab;
+}
+
+.ib-drawer-item:hover {
+  background: #232b39;
+  border-color: #3f7bff;
+}
+
+.ib-drawer-item .ib-icon {
+  margin-right: 0;
+  color: #6d768a;
+}

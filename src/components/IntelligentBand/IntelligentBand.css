@@ -1,0 +1,34 @@
+.ib-app {
+  background: #0e1015;
+}
+
+.ib-workspace {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.ib-workspace-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ib-editor-placeholder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 20px;
+  color: #55607a;
+  text-align: center;
+}
+
+.ib-editor-placeholder strong {
+  color: #dfe3ec;
+  font-size: 12px;
+}

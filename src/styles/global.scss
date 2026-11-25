@@ -1,0 +1,70 @@
+$bg: #0e1015;
+$panel: #151922;
+$panel-soft: #1b202b;
+$border: #303849;
+$text: #dfe3ec;
+$muted: #6d768a;
+$accent: #2f6fed;
+$danger: #e15670;
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: $bg;
+  color: $text;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 12px;
+  line-height: 1.35;
+  user-select: none;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  font-size: 12px;
+}
+
+.ib-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  min-width: 900px;
+  font-size: 12px;
+}
+
+.ib-workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.ib-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ib-scroll {
+  flex: 1;
+  overflow: auto;
+}
+
+.ib-muted {
+  color: $muted;
+}
+
+.ib-danger {
+  color: $danger !important;
+}
