@@ -46,7 +46,12 @@ module.exports = (env = {}, argv = {}) => {
           test: /\.jsx?$/i,
           type: 'javascript/auto',
           exclude: /node_modules/,
-          use: 'babel-loader',
+          use: {
+            loader: 'babel-loader',
+            options: {
+              envName: argv.mode === 'production' ? 'production' : 'development',
+            },
+          },
         },
         ...styleRules,
         {
