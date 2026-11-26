@@ -1,3 +1,5 @@
+import { findInstrumentPreset } from './instruments';
+
 const SCHEDULE_AHEAD = 0.6;
 const SCHEDULE_AHEAD_HIDDEN = 3;
 const SCHEDULER_INTERVAL = 100;
@@ -81,6 +83,28 @@ export default class AudioEngine {
     const synth = inst?.synth || 'lead';
     const sources = [];
     const gains = [];
+
+    const preset = inst ? findInstrumentPreset(inst.type) || findInstrumentPreset(inst.name) : null;
+    const customPlay = typeof inst?.play === 'function'
+      ? inst.play
+      : (typeof preset?.play === 'function' ? preset.play : null);
+    if (customPlay) {
+      try {
+        customPlay({
+          context: ctx,
+          when,
+          duration: durSec,
+          pitch,
+          frequency: freq,
+          volume: clamp(volume == null ? 100 : volume, 0, 100),
+          amplitude: peak,
+          track: inst,
+        });
+      } catch (error) {
+        console.error('自定义乐器播放失败', error);
+      }
+      return;
+    }
 
     if (synth === 'drum') {
       if (pitch <= 36) {

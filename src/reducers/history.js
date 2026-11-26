@@ -27,7 +27,13 @@ export const undo = () => ({ type: UNDO });
 export const redo = () => ({ type: REDO });
 
 function clone(value) {
-  if (typeof structuredClone === 'function') return structuredClone(value);
+  if (typeof structuredClone === 'function') {
+    try {
+      return structuredClone(value);
+    } catch (_) {
+      // fall through to JSON-safe cloning for values containing functions
+    }
+  }
   return JSON.parse(JSON.stringify(value));
 }
 

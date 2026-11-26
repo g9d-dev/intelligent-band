@@ -1,11 +1,13 @@
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import TrackList from '../components/TrackList/TrackList';
 import { projectActions, uiActions } from '../reducers';
 
 export default function TrackListContainer({ ruler, onSeek, onSelectionAreaChange, onHint }) {
   const dispatch = useDispatch();
+  const store = useStore();
   const project = useSelector(state => state.project);
   const playheadBeat = useSelector(state => state.playback.playheadBeat);
+  const tool = useSelector(state => state.playback.tool);
   const ui = useSelector(state => state.ui);
 
   return (
@@ -24,6 +26,7 @@ export default function TrackListContainer({ ruler, onSeek, onSelectionAreaChang
       previewNotes={ui.previewNotes}
       overlapMode={ui.overlapMode}
       drawerOpen={ui.drawerOpen}
+      tool={tool}
       ruler={ruler}
       onToggleDrawer={() => dispatch(uiActions.toggleDrawer())}
       onSelectTrack={payload => dispatch(projectActions.selectTrack(payload))}
@@ -33,6 +36,11 @@ export default function TrackListContainer({ ruler, onSeek, onSelectionAreaChang
         if (payload.ids?.length) onHint?.(`已选择 ${payload.ids.length} 个乐段`);
       }}
       onClearSelection={() => dispatch(projectActions.clearSelection())}
+      onCreateSegment={payload => {
+        const id = store.getState().project.nextSegmentId;
+        dispatch(projectActions.addSegment(payload));
+        return id;
+      }}
       onUpdateSegments={payload => {
         dispatch(projectActions.updateSegments(payload));
         const count = payload.updates?.length || 0;

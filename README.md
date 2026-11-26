@@ -66,7 +66,9 @@ npm run dev -- --port 5174
 ```
 
 
-### 组件库使用
+### 作为包导入
+
+**作为包导入的模块尚未经测试，如有 bug 欢迎 issue。**
 
 ```js
 import IntelligentBand from 'intelligent-band';
@@ -78,6 +80,47 @@ export default function App() {
 ```
 
 `React`、`react-dom`、`react-redux`、`@reduxjs/toolkit` 和 `redux` 作为 externals / peer dependencies 处理，使用前需要由宿主项目安装。
+
+**重要：请为宿主项目配置 `url-loader`。**
+
+本项目的 Font Awesome、Bootstrap Icons、Material Symbols 等表情/图标字体资源都会通过 CSS 中的 `url(...)` 引用，并由 `url-loader` 处理；图片、音频等素材也走同一规则。宿主项目若直接使用组件库样式，建议直接复用本项目的 `webpack.config.js` 资源规则，否则字体或素材可能无法正确解析。
+
+推荐配置：
+
+```js
+{
+  test: /\.(png|jpe?g|gif|svg|webp|ico|woff2?|eot|ttf|otf|mp3|wav|ogg|m4a|pdf)$/i,
+  type: 'javascript/auto',
+  use: [
+    {
+      loader: 'url-loader',
+      options: {
+        limit: 8192,
+        name: 'assets/[name].[hash:8].[ext]',
+        esModule: false,
+      },
+    },
+  ],
+}
+```
+
+额外注意 `url-loader` 依赖 `file-loader`。
+
+### 核心 props
+
+| prop | 默认值 | 说明 |
+| --- | --- | --- |
+| `width` / `height` | CSS 默认 | 编辑器尺寸，数字按 px 处理，字符串原样透传 |
+| `enableFileImport` | `true` | 是否显示“导入工程 JSON”菜单项 |
+| `enableFileExport` | `true` | 是否显示“导出工程 JSON”菜单项 |
+| `enableMidiImport` | `true` | 是否显示 MIDI 导入入口 |
+| `enableMidiExport` | `true` | 是否显示 MIDI 导出入口 |
+| `enableCancel` | `true` | 是否启用撤销/重做菜单项及快捷键 |
+| `extraInstruments` | `[]` | 额外乐器列表，形如 `[{ name: '小提琴 violin', play(params) {} }]` |
+| `workspace` | 未设置 | 工作区 JSON 对象；设置后组件为受控模式 |
+| `onWorkspaceChange` | 无 | 工作区变化时回调，参数为工作区 JSON 对象；非受控模式下同样生效 |
+
+开发预览还提供第二个页面 `import-test.html`，上方是受控编辑器，下方是可编辑的工作区 JSON 文本区，用于验证双向同步。
 
 ## 3. 部署方法
 
@@ -231,7 +274,7 @@ npm install
 - props 组件放在 `src/components/<ComponentName>/`。
 - Redux wrapper 放在 `src/containers/`。
 - 全局状态放在 `src/reducers/`，由 `src/store/index.js` 组装。
-- 纯工具逻辑放在 `src/lib/`，例如音频引擎、MIDI、`.itbd`、拖拽辅助。
+- 纯工具逻辑放在 `src/lib/`，例如音频引擎、MIDI、普通 JSON 工作区、拖拽辅助。
 - 样式使用组件目录内的 CSS 和 `src/styles/global.scss`。
 - Babel 配置在 `babel.config.cjs`，PostCSS 配置在 `postcss.config.cjs`，Webpack 配置在 `webpack.config.js`。
 
@@ -245,12 +288,15 @@ intelligent-band/
 ├── package-lock.json
 ├── index.html                  # 只读参考实现，未改动
 ├── public/
-│   └── index.html              # React playground HTML 模板
+│   ├── index.html              # 主 playground HTML 模板
+│   └── import-test.html        # 受控 JSON 测试 playground 模板
 ├── examples/                   # 示例 MIDI 等资源
 └── src/
     ├── index.js                # 组件库入口
     ├── playground/
-    │   └── index.jsx           # 开发预览入口
+    │   ├── index.jsx           # 主开发预览入口
+    │   ├── import-test.jsx     # 受控 JSON 测试入口
+    │   └── import-test.css     # 测试页布局样式
     ├── styles/
     │   └── global.scss         # 全局样式
     ├── components/
@@ -281,11 +327,13 @@ intelligent-band/
     ├── store/
     │   └── index.js            # store 工厂与默认 store
     └── lib/
-        ├── audioEngine.js      # Web Audio 合成与调度
+        ├── audioEngine.js      # Web Audio 合成与调度（含自定义乐器 play）
+        ├── instruments.js      # 基础/额外乐器注册表
         ├── interaction.js      # 光标锁定、框选裁剪、边缘滚动
-        ├── itbd.js             # .itbd gzip JSON 工程读写
+        ├── workspace.js        # 普通 JSON 工作区序列化/解析/规范化
         ├── midi.js             # MIDI 解析与生成
-        └── trackDrag.js        # 乐器拖拽共享状态
+        ├── trackDrag.js        # 乐器拖拽共享状态
+        └── violin.js           # 示例额外乐器：小提琴合成音色
 ```
 
 构建输出：

@@ -59,6 +59,7 @@ export default function TrackList({
   previewNotes = true,
   overlapMode = 'both',
   drawerOpen = false,
+  tool = 'select',
   ruler,
   onToggleDrawer,
   onSelectTrack,
@@ -66,6 +67,7 @@ export default function TrackList({
   onSelectSegments,
   onClearSelection,
   onUpdateSegments,
+  onCreateSegment,
   onAddTrack,
   onRemoveTrack,
   onMoveTrack,
@@ -247,6 +249,45 @@ export default function TrackList({
   const handleLanePointerDown = (event, track) => {
     if (event.button !== 0 || event.target.closest('.ib-segment')) return;
     const rect = event.currentTarget.getBoundingClientRect();
+
+    if (tool === 'draw') {
+      const anchor = clamp(snap((event.clientX - rect.left) / pxPerBeat), 0, totalBeats);
+      const id = onCreateSegment?.({ inst: track.id, start: anchor, len: STEP });
+      if (id == null) return;
+      const scrollElement = rootRef.current;
+      const startScrollLeft = scrollElement?.scrollLeft || 0;
+      let lastX = event.clientX;
+      let current = { id, start: anchor, len: STEP };
+
+      const applyCreate = clientX => {
+        const scrollDelta = (scrollElement?.scrollLeft || 0) - startScrollLeft;
+        const currentBeat = Math.max(0, snap((clientX + scrollDelta - rect.left) / pxPerBeat));
+        const start = Math.min(anchor, currentBeat);
+        const end = Math.max(anchor, currentBeat);
+        current = { id, start, len: Math.max(STEP, end - start) };
+        setPreview({ [id]: current });
+      };
+
+      beginInteraction({
+        cursor: 'crosshair',
+        onMove: moveEvent => {
+          lastX = moveEvent.clientX;
+          applyCreate(lastX);
+          interactionRef.current?.setAutoScroll(
+            scrollElement,
+            () => ({ clientX: lastX, clientY: event.clientY }),
+            () => applyCreate(lastX),
+          );
+        },
+        onUp: () => {
+          setPreview(null);
+          const final = current.len <= STEP ? { ...current, len: 1 } : current;
+          onUpdateSegments?.({ updates: [final] });
+        },
+      });
+      return;
+    }
+
     const startX = event.clientX;
     const startY = event.clientY;
     let moved = false;

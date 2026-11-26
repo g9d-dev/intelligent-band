@@ -9,7 +9,12 @@ import UiSettingsModalContainer from './UiSettingsModalContainer';
 import HintToastContainer from './HintToastContainer';
 import defaultStore from '../store';
 import AudioEngine from '../lib/audioEngine';
-import { buildItbdPayload, decodeItbdJson, encodeItbdJson, normalizeItbd } from '../lib/itbd';
+import {
+  buildWorkspacePayload,
+  normalizeWorkspace,
+  serializeWorkspace,
+} from '../lib/workspace';
+import { setExtraInstruments } from '../lib/instruments';
 import { midiToNotes, parseMidi, serializeMidi } from '../lib/midi';
 import {
   playbackActions,
@@ -34,6 +39,13 @@ function clone(value) {
     : JSON.parse(JSON.stringify(value));
 }
 
+function toCssSize(value) {
+  if (value == null || value === '') return undefined;
+  return typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value))
+    ? `${value}px`
+    : value;
+}
+
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
@@ -45,11 +57,24 @@ function downloadBlob(blob, filename) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function ConnectedIntelligentBand(props) {
+function ConnectedIntelligentBand({
+  width,
+  height,
+  enableFileImport = true,
+  enableFileExport = true,
+  enableMidiImport = true,
+  enableMidiExport = true,
+  enableCancel = true,
+  extraInstruments = [],
+  workspace,
+  onWorkspaceChange,
+  ...props
+}) {
+  setExtraInstruments(extraInstruments);
   const dispatch = useDispatch();
   const store = useStore();
   const state = useSelector(root => root);
-  const itbdInputRef = useRef(null);
+  const jsonInputRef = useRef(null);
   const midiInputRef = useRef(null);
   const clipboardRef = useRef(null);
   const engineRef = useRef(null);
@@ -57,6 +82,48 @@ function ConnectedIntelligentBand(props) {
   const showHint = useCallback(message => {
     dispatch(uiActions.showHint(message));
   }, [dispatch]);
+  const onWorkspaceChangeRef = useRef(onWorkspaceChange);
+  const lastEmittedWorkspaceRef = useRef(null);
+  const suppressWorkspaceEmitRef = useRef(false);
+  const controlledWorkspace = workspace !== undefined && workspace !== null;
+
+  const normalizedWorkspace = useMemo(() => {
+    if (!controlledWorkspace) return null;
+    try {
+      return normalizeWorkspace(workspace);
+    } catch (error) {
+      console.error('工作区数据无效', error);
+      return null;
+    }
+  }, [controlledWorkspace, workspace]);
+
+  useEffect(() => {
+    onWorkspaceChangeRef.current = onWorkspaceChange;
+  }, [onWorkspaceChange]);
+
+  useEffect(() => {
+    if (!controlledWorkspace || !normalizedWorkspace) return;
+    const nextSignature = JSON.stringify(buildWorkspacePayload(normalizedWorkspace));
+    const currentSignature = JSON.stringify(buildWorkspacePayload(store.getState().project));
+    if (nextSignature === currentSignature) return;
+    suppressWorkspaceEmitRef.current = true;
+    lastEmittedWorkspaceRef.current = nextSignature;
+    dispatch(projectActions.loadProject(normalizedWorkspace));
+    suppressWorkspaceEmitRef.current = false;
+  }, [controlledWorkspace, dispatch, normalizedWorkspace, store]);
+
+  useEffect(() => {
+    const unsubscribe = store.subscribe(() => {
+      if (suppressWorkspaceEmitRef.current) return;
+      const payload = buildWorkspacePayload(store.getState().project);
+      const signature = JSON.stringify(payload);
+      if (signature === lastEmittedWorkspaceRef.current) return;
+      lastEmittedWorkspaceRef.current = signature;
+      onWorkspaceChangeRef.current?.(payload);
+    });
+    return unsubscribe;
+  }, [store]);
+
   const project = state.project;
   const ui = state.ui;
 
@@ -108,29 +175,32 @@ function ConnectedIntelligentBand(props) {
   const handleFileAction = useCallback(async action => {
     const current = store.getState().project;
     if (action === 'open') {
-      itbdInputRef.current?.click();
+      if (!enableFileImport) return;
+      jsonInputRef.current?.click();
       return;
     }
     if (action === 'importMidi') {
+      if (!enableMidiImport) return;
       midiInputRef.current?.click();
       return;
     }
     if (action === 'save') {
+      if (!enableFileExport) return;
       try {
-        const payload = buildItbdPayload(current);
-        const bytes = await encodeItbdJson(payload);
+        const text = serializeWorkspace(buildWorkspacePayload(current));
         downloadBlob(
-          new Blob([bytes], { type: 'application/octet-stream' }),
-          `intelligent-band-${new Date().toISOString().slice(0, 10)}.itbd`,
+          new Blob([text], { type: 'application/json;charset=utf-8' }),
+          `intelligent-band-${new Date().toISOString().slice(0, 10)}.json`,
         );
-        showHint?.(`已保存 .itbd（${bytes.length} 字节）`);
+        showHint?.(`已保存工程 JSON（${text.length} 字符）`);
       } catch (error) {
-        console.error('保存 .itbd 失败', error);
-        showHint?.('保存 .itbd 失败');
+        console.error('保存工程 JSON 失败', error);
+        showHint?.('保存工程 JSON 失败');
       }
       return;
     }
     if (action === 'exportMidi') {
+      if (!enableMidiExport) return;
       const segment = current.segments.find(item => item.id === current.editingSegmentId);
       if (!segment || !segment.notes.length) {
         showHint?.('当前乐段没有可导出的音符');
@@ -142,21 +212,20 @@ function ConnectedIntelligentBand(props) {
       downloadBlob(new Blob([bytes], { type: 'audio/midi' }), `${base}_seg${segment.id}.mid`);
       showHint?.('已导出当前乐段 MIDI');
     }
-  }, [showHint, store]);
+  }, [enableFileExport, enableFileImport, enableMidiExport, enableMidiImport, showHint, store]);
 
-  const handleItbdInputChange = useCallback(async event => {
+  const handleJsonInputChange = useCallback(async event => {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
     try {
-      const data = await decodeItbdJson(await file.arrayBuffer());
-      const loaded = normalizeItbd(data);
+      const loaded = normalizeWorkspace(await file.text());
       engineRef.current?.stop();
       dispatch(projectActions.loadProject(loaded));
-      showHint?.(`已读取 .itbd：${loaded.tracks.length} 个乐器 / ${loaded.segments.length} 个乐段`);
+      showHint?.(`已读取工程 JSON：${loaded.tracks.length} 个乐器 / ${loaded.segments.length} 个乐段`);
     } catch (error) {
-      console.error('读取 .itbd 失败', error);
-      showHint?.('读取 .itbd 失败');
+      console.error('读取工程 JSON 失败', error);
+      showHint?.('读取工程 JSON 失败');
     }
   }, [dispatch, showHint]);
 
@@ -240,6 +309,7 @@ function ConnectedIntelligentBand(props) {
     const history = root.history;
 
     if (action === 'undo') {
+      if (!enableCancel) return;
       if (!history.past.length) {
         showHint?.('无可撤销操作');
         return;
@@ -249,6 +319,7 @@ function ConnectedIntelligentBand(props) {
       return;
     }
     if (action === 'redo') {
+      if (!enableCancel) return;
       if (!history.future.length) {
         showHint?.('无可重做操作');
         return;
@@ -358,7 +429,7 @@ function ConnectedIntelligentBand(props) {
       notes: [...target.notes, ...newNotes],
     }));
     showHint?.(`已粘贴 ${newNotes.length} 个音符（已选中）`);
-  }, [copySelection, dispatch, showHint, store]);
+  }, [copySelection, dispatch, enableCancel, showHint, store]);
 
   const seek = useCallback(beat => {
     engineRef.current?.seek(beat);
@@ -385,13 +456,13 @@ function ConnectedIntelligentBand(props) {
     removeTrack: id => dispatch(projectActions.removeTrack(id)),
     fileAction: handleFileAction,
     editAction: handleEditAction,
-    onItbdInputChange: handleItbdInputChange,
+    onJsonInputChange: handleJsonInputChange,
     onMidiInputChange: handleMidiInputChange,
   }), [
     dispatch,
     handleEditAction,
     handleFileAction,
-    handleItbdInputChange,
+    handleJsonInputChange,
     handleMidiInputChange,
     seek,
   ]);
@@ -428,10 +499,10 @@ function ConnectedIntelligentBand(props) {
         }
         return;
       }
-      if (ctrl && key === 'z') {
+      if (enableCancel && ctrl && key === 'z') {
         event.preventDefault();
         handleEditAction('undo');
-      } else if (ctrl && key === 'y') {
+      } else if (enableCancel && ctrl && key === 'y') {
         event.preventDefault();
         handleEditAction('redo');
       } else if (ctrl && key === 'c') {
@@ -450,14 +521,15 @@ function ConnectedIntelligentBand(props) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [dispatch, handleEditAction, showHint, store]);
+  }, [dispatch, enableCancel, handleEditAction, showHint, store]);
 
   return (
     <IntelligentBand
       {...props}
       state={state}
       actions={actions}
-      itbdInputRef={itbdInputRef}
+      style={{ width: toCssSize(width), height: toCssSize(height) }}
+      jsonInputRef={jsonInputRef}
       midiInputRef={midiInputRef}
       toolbar={<ToolbarContainer
         onFileAction={handleFileAction}
@@ -465,6 +537,11 @@ function ConnectedIntelligentBand(props) {
         onTogglePlay={() => engineRef.current?.toggle()}
         onStop={() => engineRef.current?.stop()}
         onHint={showHint}
+        enableFileImport={enableFileImport}
+        enableFileExport={enableFileExport}
+        enableMidiImport={enableMidiImport}
+        enableMidiExport={enableMidiExport}
+        enableCancel={enableCancel}
       />}
       trackList={<TrackListContainer
         ruler={<TimelineRuler
@@ -479,10 +556,12 @@ function ConnectedIntelligentBand(props) {
       />}
       noteEditor={<NoteEditorContainer
         onSeek={seek}
-        onImportMidi={() => midiInputRef.current?.click()}
-        onExportMidi={() => handleFileAction('exportMidi')}
+        onImportMidi={enableMidiImport ? () => midiInputRef.current?.click() : undefined}
+        onExportMidi={enableMidiExport ? () => handleFileAction('exportMidi') : undefined}
         onSelectionAreaChange={area => { hoverAreaRef.current = area; }}
         onHint={showHint}
+        enableMidiImport={enableMidiImport}
+        enableMidiExport={enableMidiExport}
       />}
       settings={<UiSettingsModalContainer onHint={showHint} />}
       hint={<HintToastContainer />}

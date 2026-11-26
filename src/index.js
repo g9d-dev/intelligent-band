@@ -27,7 +27,9 @@ export { configureAppStore, default as defaultStore } from './store';
 export * from './reducers';
 export { default as AudioEngine } from './lib/audioEngine';
 export * from './lib/midi';
-export * from './lib/itbd';
+export * from './lib/workspace';
+export * from './lib/instruments';
+export { violinInstrument } from './lib/violin';
 export * from './lib/trackDrag';
 
 export default IntelligentBandContainer;

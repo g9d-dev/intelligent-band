@@ -1,13 +1,11 @@
 import { createSlice } from '@reduxjs/toolkit';
+import {
+  BASE_INSTRUMENTS,
+  findInstrumentPreset,
+  toTrackData,
+} from '../lib/instruments';
 
-const TRACK_PRESETS = [
-  { type: 'lead', name: '主音 Lead', color: '#5b9dff', synth: 'lead' },
-  { type: 'pad', name: '和声 Pad', color: '#4dd4ac', synth: 'pad' },
-  { type: 'bass', name: '贝斯 Bass', color: '#ffb454', synth: 'bass' },
-  { type: 'drum', name: '鼓组 Drum', color: '#ff6f91', synth: 'drum' },
-  { type: 'piano', name: '钢琴 Piano', color: '#c78bff', synth: 'piano' },
-  { type: 'flute', name: '笛子 Flute', color: '#ffd36e', synth: 'flute' },
-];
+const TRACK_PRESETS = BASE_INSTRUMENTS;
 
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -16,7 +14,7 @@ export const INSTRUMENTS = TRACK_PRESETS;
 export function trackDisplayName(tracks, id) {
   const track = tracks.find(item => item.id === id);
   if (!track) return '未知乐器';
-  const preset = TRACK_PRESETS.find(item => item.type === track.type) || track;
+  const preset = findInstrumentPreset(track.type) || track;
   const same = tracks.filter(item => item.type === track.type);
   const index = same.findIndex(item => item.id === id);
   return same.length > 1 ? `${preset.name} ${index + 1}` : preset.name;
@@ -56,7 +54,7 @@ export const initialProjectState = {
   nextTrackId: 1,
   nextSegmentId: 179,
   nextNoteId: 829,
-  tracks: TRACK_PRESETS.map(preset => ({ id: preset.type, ...preset })),
+  tracks: TRACK_PRESETS.map(preset => toTrackData(preset.type, preset)),
   segments: [
     { id: 1, inst: 'piano', start: 0, len: 16, notes: demoNotes(15, 1, 60) },
     { id: 17, inst: 'piano', start: 16, len: 16, notes: demoNotes(15, 101, 64) },
@@ -103,40 +101,38 @@ const projectSlice = createSlice({
       state.pxPerBeat = clamp(Math.round(Number(action.payload) || 56), 16, 240);
     },
     addTrack(state, action) {
-      const preset = TRACK_PRESETS.find(item => item.type === action.payload)
-        || TRACK_PRESETS[0];
+      const preset = findInstrumentPreset(action.payload) || BASE_INSTRUMENTS[0];
       let id;
       do {
         id = `${preset.type}-${state.nextTrackId++}`;
       } while (state.tracks.some(track => track.id === id));
-      state.tracks.push({ id, ...preset });
+      state.tracks.push(toTrackData(id, preset));
       state.selectedTrackIds = [id];
       state.focus = 'segment';
     },
     insertTrack(state, action) {
       const { type, index } = action.payload || {};
-      const preset = TRACK_PRESETS.find(item => item.type === type);
+      const preset = findInstrumentPreset(type);
       if (!preset) return;
       let id;
       do {
         id = `${preset.type}-${state.nextTrackId++}`;
       } while (state.tracks.some(track => track.id === id));
-      state.tracks.splice(clamp(Math.round(index || 0), 0, state.tracks.length), 0, {
-        id,
-        ...preset,
-      });
+      state.tracks.splice(
+        clamp(Math.round(index || 0), 0, state.tracks.length),
+        0,
+        toTrackData(id, preset),
+      );
       state.selectedTrackIds = [id];
       state.focus = 'segment';
     },
     replaceTrackType(state, action) {
       const { id, type } = action.payload || {};
-      const preset = TRACK_PRESETS.find(item => item.type === type);
+      const preset = findInstrumentPreset(type);
       const track = state.tracks.find(item => item.id === id);
       if (!preset || !track) return;
-      track.type = preset.type;
-      track.name = preset.name;
-      track.color = preset.color;
-      track.synth = preset.synth;
+      Object.assign(track, toTrackData(track.id, preset));
+      delete track.play;
       state.selectedTrackIds = [id];
     },
     renameTrack(state, action) {

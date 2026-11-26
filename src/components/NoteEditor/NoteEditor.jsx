@@ -51,10 +51,13 @@ export default function NoteEditor({
   selectedNoteIds = [],
   playheadBeat = 0,
   iconLibrary = 'fa-cdnjs',
+  enableMidiImport = true,
+  enableMidiExport = true,
   previewNotes = true,
   ghostNoteOpacity = 25,
   otherSegments = [],
   onAddNote,
+  onUpdateNote,
   onSelectNote,
   onSelectNotes,
   onMoveNotes,
@@ -158,7 +161,55 @@ export default function NoteEditor({
     const beat = clamp(snap((event.clientX - rect.left) / ED_PX_BEAT), 0, Math.max(0, segment.len - STEP));
     const pitch = clamp(HIGH_PITCH - Math.floor((event.clientY - rect.top) / ROW_H), LOW_PITCH, HIGH_PITCH);
     if (tool === 'draw') {
-      onAddNote?.({ segmentId: segment.id, note: { start: beat, len: 0.5, pitch, volume: 100 } });
+      const id = onAddNote?.({
+        segmentId: segment.id,
+        note: { start: beat, len: STEP, pitch, volume: 100 },
+      });
+      if (id == null) return;
+
+      const scrollElement = rollRef.current;
+      const startScrollLeft = scrollElement?.scrollLeft || 0;
+      const anchor = beat;
+      let lastX = event.clientX;
+      let current = { id, start: beat, len: STEP, pitch };
+
+      const applyDraw = clientX => {
+        const scrollDelta = (scrollElement?.scrollLeft || 0) - startScrollLeft;
+        const currentBeat = clamp(
+          snap((clientX + scrollDelta - rect.left) / ED_PX_BEAT),
+          0,
+          segment.len,
+        );
+        const start = Math.min(anchor, currentBeat);
+        const end = Math.max(anchor, currentBeat);
+        const nextStart = clamp(start, 0, Math.max(0, segment.len - STEP));
+        const nextLen = clamp(end - nextStart, STEP, Math.max(STEP, segment.len - nextStart));
+        current = { id, start: nextStart, len: nextLen, pitch };
+        setNotePreview({ [id]: current });
+      };
+
+      beginInteraction({
+        cursor: 'crosshair',
+        onMove: moveEvent => {
+          lastX = moveEvent.clientX;
+          applyDraw(lastX);
+          interactionRef.current?.setAutoScroll(
+            scrollElement,
+            () => ({ clientX: lastX, clientY: event.clientY }),
+            () => applyDraw(lastX),
+          );
+        },
+        onUp: () => {
+          setNotePreview(null);
+          if (current.start !== anchor || current.len !== STEP) {
+            onUpdateNote?.({
+              segmentId: segment.id,
+              noteId: id,
+              patch: { start: current.start, len: current.len },
+            });
+          }
+        },
+      });
       return;
     }
 
@@ -374,8 +425,12 @@ export default function NoteEditor({
           起始 {segment.start} 拍 · 长度 {segment.len} 拍 · {notes.length} 个音符
         </span>
         <span className="ib-ed-spacer" />
-        <button type="button" className="ib-mini" onClick={onImportMidi}>导入 MIDI</button>
-        <button type="button" className="ib-mini" onClick={onExportMidi}>导出 MIDI</button>
+        {enableMidiImport && (
+          <button type="button" className="ib-mini" onClick={onImportMidi}>导入 MIDI</button>
+        )}
+        {enableMidiExport && (
+          <button type="button" className="ib-mini" onClick={onExportMidi}>导出 MIDI</button>
+        )}
         <button
           type="button"
           className="ib-mini"

@@ -55,8 +55,18 @@ module.exports = (env = {}, argv = {}) => {
         },
         ...styleRules,
         {
-          test: /\.(png|jpe?g|gif|svg|woff2?|eot|ttf)$/i,
-          type: 'asset/resource',
+          test: /\.(png|jpe?g|gif|svg|webp|ico|woff2?|eot|ttf|otf|mp3|wav|ogg|m4a|pdf)$/i,
+          type: 'javascript/auto',
+          use: [
+            {
+              loader: 'url-loader',
+              options: {
+                limit: 8192,
+                name: 'assets/[name].[hash:8].[ext]',
+                esModule: false,
+              },
+            },
+          ],
         },
       ],
     },
@@ -131,7 +141,10 @@ module.exports = (env = {}, argv = {}) => {
 
   return {
     ...common,
-    entry: path.resolve(__dirname, 'src/playground/index.jsx'),
+    entry: {
+      main: path.resolve(__dirname, 'src/playground/index.jsx'),
+      'import-test': path.resolve(__dirname, 'src/playground/import-test.jsx'),
+    },
     devtool: isProduction ? 'source-map' : 'eval-cheap-module-source-map',
     output: {
       path: path.resolve(__dirname, 'dist/app'),
@@ -145,6 +158,12 @@ module.exports = (env = {}, argv = {}) => {
       new HtmlWebpackPlugin({
         template: path.resolve(__dirname, 'public/index.html'),
         filename: 'index.html',
+        chunks: ['main'],
+      }),
+      new HtmlWebpackPlugin({
+        template: path.resolve(__dirname, 'public/import-test.html'),
+        filename: 'import-test.html',
+        chunks: ['import-test'],
       }),
       ...(isProduction
         ? [new MiniCssExtractPlugin({ filename: '[name].[contenthash:8].css' })]

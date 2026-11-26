@@ -2,7 +2,18 @@ import { useDispatch, useSelector } from 'react-redux';
 import Toolbar from '../components/Toolbar/Toolbar';
 import { playbackActions, projectActions, uiActions, undo, redo } from '../reducers';
 
-export default function ToolbarContainer({ onFileAction, onEditAction, onTogglePlay, onStop, onHint }) {
+export default function ToolbarContainer({
+  onFileAction,
+  onEditAction,
+  onTogglePlay,
+  onStop,
+  onHint,
+  enableFileImport = true,
+  enableFileExport = true,
+  enableMidiImport = true,
+  enableMidiExport = true,
+  enableCancel = true,
+}) {
   const dispatch = useDispatch();
   const bpm = useSelector(state => state.project.bpm);
   const beatsPerBar = useSelector(state => state.project.beatsPerBar);
@@ -22,6 +33,11 @@ export default function ToolbarContainer({ onFileAction, onEditAction, onToggleP
       playing={playing}
       canUndo={canUndo}
       canRedo={canRedo}
+      enableFileImport={enableFileImport}
+      enableFileExport={enableFileExport}
+      enableMidiImport={enableMidiImport}
+      enableMidiExport={enableMidiExport}
+      enableCancel={enableCancel}
       iconLibrary={iconLibrary}
       fileMenuOpen={fileMenuOpen}
       editMenuOpen={editMenuOpen}

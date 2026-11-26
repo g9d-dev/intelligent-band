@@ -6,7 +6,7 @@ import './IntelligentBand.css';
 export default function IntelligentBand({
   state,
   actions = {},
-  itbdInputRef,
+  jsonInputRef,
   midiInputRef,
   toolbar,
   instrumentDrawer,
@@ -14,6 +14,7 @@ export default function IntelligentBand({
   noteEditor,
   settings,
   hint,
+  style,
   className = '',
 }) {
   const project = state?.project || {};
@@ -22,7 +23,7 @@ export default function IntelligentBand({
   const history = state?.history || {};
 
   return (
-    <div className={`ib-app ${className}`}>
+    <div className={`ib-app ${className}`} style={style}>
       {toolbar || <Toolbar
         bpm={project.bpm}
         beatsPerBar={project.beatsPerBar}
@@ -48,11 +49,11 @@ export default function IntelligentBand({
       />}
 
       <input
-        ref={itbdInputRef}
+        ref={jsonInputRef}
         type="file"
-        accept=".itbd,.json,application/json"
+        accept=".json,application/json"
         hidden
-        onChange={actions.onItbdInputChange}
+        onChange={actions.onJsonInputChange}
       />
       <input
         ref={midiInputRef}

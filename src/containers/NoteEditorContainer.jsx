@@ -1,4 +1,4 @@
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import NoteEditor from '../components/NoteEditor/NoteEditor';
 import { playbackActions, projectActions, trackDisplayName } from '../reducers';
 
@@ -8,8 +8,11 @@ export default function NoteEditorContainer({
   onExportMidi,
   onSelectionAreaChange,
   onHint,
+  enableMidiImport = true,
+  enableMidiExport = true,
 }) {
   const dispatch = useDispatch();
+  const store = useStore();
   const project = useSelector(state => state.project);
   const playback = useSelector(state => state.playback);
   const ui = useSelector(state => state.ui);
@@ -34,9 +37,16 @@ export default function NoteEditorContainer({
       playheadBeat={playback.playheadBeat}
       iconLibrary={ui.iconLibrary}
       previewNotes={ui.previewNotes}
+      enableMidiImport={enableMidiImport}
+      enableMidiExport={enableMidiExport}
       ghostNoteOpacity={ui.ghostNoteOpacity}
       otherSegments={otherSegments}
-      onAddNote={payload => dispatch(projectActions.addNote(payload))}
+      onAddNote={payload => {
+        const id = store.getState().project.nextNoteId;
+        dispatch(projectActions.addNote(payload));
+        return id;
+      }}
+      onUpdateNote={payload => dispatch(projectActions.updateNote(payload))}
       onSelectNote={payload => dispatch(projectActions.selectNote(payload))}
       onSelectNotes={payload => dispatch(projectActions.setNotesSelection(payload))}
       onMoveNotes={payload => dispatch(projectActions.moveNotes(payload))}

@@ -16,6 +16,11 @@ export default function Toolbar({
   playing,
   canUndo,
   canRedo,
+  enableFileImport = true,
+  enableFileExport = true,
+  enableMidiImport = true,
+  enableMidiExport = true,
+  enableCancel = true,
   iconLibrary = 'fa-cdnjs',
   fileMenuOpen = false,
   editMenuOpen = false,
@@ -32,13 +37,32 @@ export default function Toolbar({
   onFileAction,
   onEditAction,
 }) {
-  const fileItems = [
-    { action: 'save', label: '导出工程', icon: 'floppy-disk', shortcut: '.itbd' },
-    { action: 'open', label: '导入工程', icon: 'folder-open', shortcut: '.itbd' },
-    { type: 'separator' },
-    { action: 'importMidi', label: '导入 MIDI 到当前乐段', icon: 'file-arrow-up', shortcut: '.mid' },
-    { action: 'exportMidi', label: '导出当前乐段 MIDI', icon: 'file-arrow-down', shortcut: '.mid' },
-  ];
+  const fileItems = [];
+  if (enableFileExport) {
+    fileItems.push({ action: 'save', label: '导出工程', icon: 'floppy-disk', shortcut: '.json' });
+  }
+  if (enableFileImport) {
+    fileItems.push({ action: 'open', label: '导入工程', icon: 'folder-open', shortcut: '.json' });
+  }
+  if (fileItems.length && (enableMidiImport || enableMidiExport)) {
+    fileItems.push({ type: 'separator' });
+  }
+  if (enableMidiImport) {
+    fileItems.push({
+      action: 'importMidi',
+      label: '导入 MIDI 到当前乐段',
+      icon: 'file-arrow-up',
+      shortcut: '.mid',
+    });
+  }
+  if (enableMidiExport) {
+    fileItems.push({
+      action: 'exportMidi',
+      label: '导出当前乐段 MIDI',
+      icon: 'file-arrow-down',
+      shortcut: '.mid',
+    });
+  }
 
   const editItems = [
     { action: 'copy', label: '复制', icon: 'copy', shortcut: 'Ctrl+C' },
@@ -47,10 +71,14 @@ export default function Toolbar({
     { action: 'delete', label: '删除', icon: 'trash-can', shortcut: 'Delete' },
     { type: 'separator' },
     { action: 'clearAll', label: '删除全部', icon: 'trash-can', shortcut: '全部乐段' },
-    { type: 'separator' },
-    { action: 'undo', label: '撤销', icon: 'rotate-left', shortcut: 'Ctrl+Z', disabled: !canUndo },
-    { action: 'redo', label: '重做', icon: 'rotate-right', shortcut: 'Ctrl+Y', disabled: !canRedo },
   ];
+  if (enableCancel) {
+    editItems.push(
+      { type: 'separator' },
+      { action: 'undo', label: '撤销', icon: 'rotate-left', shortcut: 'Ctrl+Z', disabled: !canUndo },
+      { action: 'redo', label: '重做', icon: 'rotate-right', shortcut: 'Ctrl+Y', disabled: !canRedo },
+    );
+  }
 
   return (
     <header className="ib-toolbar">
