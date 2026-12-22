@@ -1,5 +1,11 @@
 # G9D Intelligent Band (React Edition)
 
+[![Socket](https://badge.socket.dev/npm/package/intelligent-band/latest)](https://socket.dev/npm/package/intelligent-band)
+[![GitHub last commit](https://img.shields.io/github/last-commit/g9d-dev/intelligent-band?label=Latest%20Commit&logo=git&logoColor=white)](https://github.com/g9d-dev/intelligent-band/commits/main/)
+[![GitHub Repo stars](https://img.shields.io/github/stars/g9d-dev/intelligent-band?style=flat&label=Stars&logo=github&logoColor=white)](https://github.com/g9d-dev/intelligent-band)
+[![NPM Version](https://img.shields.io/npm/v/intelligent-band?label=Package%20Version&logo=npm&logoColor=white)](https://www.npmjs.com/package/intelligent-band?activeTab=versions)
+
+
 G9D Intelligent Band（简称为 IBand）是基于 Web 应用的智能钢琴编辑器，支持乐段、音符、乐器、音量、速度、音色等编辑，支持 MIDI 导入/导出，支持 Web Audio 合成播放。
 
 G9D Intelligent Band (React Edition)（简称为 IBand RE）是 IBand 的 React 架构重写，逻辑更鲜明，开发更简易。
