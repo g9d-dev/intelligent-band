@@ -68,22 +68,27 @@ npm run dev -- --port 5174
 
 ### 作为包导入
 
-**作为包导入的模块尚未经测试，如有 bug 欢迎 issue。**
+**作为包导入的示例在 test-package 目录中，您可以直接复制目录以直接完成 webpack、react以及本项目的基本配置。**
+
+基本方法：
 
 ```js
 import IntelligentBand from 'intelligent-band';
-import 'intelligent-band/styles.css';
 
 export default function App() {
   return <IntelligentBand />;
 }
 ```
 
+组件库 JS 已内置样式注入逻辑，不再需要单独 `import 'intelligent-band/styles.css'`。
+
 `React`、`react-dom`、`react-redux`、`@reduxjs/toolkit` 和 `redux` 作为 externals / peer dependencies 处理，使用前需要由宿主项目安装。
 
-**重要：请为宿主项目配置 `url-loader`。**
+**字体资源说明：**
 
-本项目的 Font Awesome、Bootstrap Icons、Material Symbols 等表情/图标字体资源都会通过 CSS 中的 `url(...)` 引用，并由 `url-loader` 处理；图片、音频等素材也走同一规则。宿主项目若直接使用组件库样式，建议直接复用本项目的 `webpack.config.js` 资源规则，否则字体或素材可能无法正确解析。
+组件库构建时，Font Awesome、Bootstrap Icons、Material Symbols 等字体资源已通过 `url-loader` 内联进 JS，宿主项目无需再为包内字体做额外资源解析。
+
+如果宿主项目自己还要导入图片、字体或音频素材，建议直接复用本项目的 `webpack.config.js` 资源规则，并配置 `url-loader`：
 
 推荐配置：
 
@@ -116,11 +121,9 @@ export default function App() {
 | `enableMidiImport` | `true` | 是否显示 MIDI 导入入口 |
 | `enableMidiExport` | `true` | 是否显示 MIDI 导出入口 |
 | `enableCancel` | `true` | 是否启用撤销/重做菜单项及快捷键 |
-| `extraInstruments` | `[]` | 额外乐器列表，形如 `[{ name: '小提琴 violin', play(params) {} }]` |
+| `extraInstruments` | `[]` | 额外乐器列表，形如 `[{ name: '小提琴 violin', play(params) {} }]`；小提琴已作为默认乐器内置 |
 | `workspace` | 未设置 | 工作区 JSON 对象；设置后组件为受控模式 |
 | `onWorkspaceChange` | 无 | 工作区变化时回调，参数为工作区 JSON 对象；非受控模式下同样生效 |
-
-开发预览还提供第二个页面 `import-test.html`，上方是受控编辑器，下方是可编辑的工作区 JSON 文本区，用于验证双向同步。
 
 ## 3. 部署方法
 
@@ -150,15 +153,15 @@ npm run build:lib
 
 产物位于 `dist/lib/`：
 
-- `intelligent-band.js`：UMD 组件库。
-- `intelligent-band.css`：组件库样式。
+- `intelligent-band.js`：UMD 组件库，包含运行时样式注入。
+- `assets/`：字体与素材资源。
 - source map 文件。
 
 `package.json` 已声明：
 
 - `main` / `exports` 指向 `dist/lib/intelligent-band.js`。
-- `exports["./styles.css"]` 指向 `dist/lib/intelligent-band.css`。
 - `files` 包含 `dist/lib` 与 `src`。
+- 不再暴露 `./styles.css` 子路径。
 
 发布 npm 包前可运行：
 
@@ -288,15 +291,12 @@ intelligent-band/
 ├── package-lock.json
 ├── index.html                  # 只读参考实现，未改动
 ├── public/
-│   ├── index.html              # 主 playground HTML 模板
-│   └── import-test.html        # 受控 JSON 测试 playground 模板
+│   └── index.html              # playground HTML 模板
 ├── examples/                   # 示例 MIDI 等资源
 └── src/
     ├── index.js                # 组件库入口
     ├── playground/
-    │   ├── index.jsx           # 主开发预览入口
-    │   ├── import-test.jsx     # 受控 JSON 测试入口
-    │   └── import-test.css     # 测试页布局样式
+    │   └── index.jsx           # 开发预览入口
     ├── styles/
     │   └── global.scss         # 全局样式
     ├── components/
@@ -333,7 +333,7 @@ intelligent-band/
         ├── workspace.js        # 普通 JSON 工作区序列化/解析/规范化
         ├── midi.js             # MIDI 解析与生成
         ├── trackDrag.js        # 乐器拖拽共享状态
-        └── violin.js           # 示例额外乐器：小提琴合成音色
+        └── violin.js           # 默认乐器：小提琴合成音色
 ```
 
 构建输出：

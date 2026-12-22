@@ -7,15 +7,16 @@ const TerserPlugin = require('terser-webpack-plugin');
 module.exports = (env = {}, argv = {}) => {
   const isLib = env.target === 'lib';
   const isProduction = argv.mode === 'production';
-  const styleLoader = isProduction ? MiniCssExtractPlugin.loader : 'style-loader';
+  const appStyleLoader = isProduction ? MiniCssExtractPlugin.loader : 'style-loader';
 
-  const styleRules = [
+  const makeStyleRules = styleLoader => [
     {
       test: /\.css$/i,
       use: [
         styleLoader,
-        { loader: 'css-loader', options: { importLoaders: 1 } },
+        { loader: 'css-loader', options: { importLoaders: 2 } },
         'postcss-loader',
+        'sass-loader',
       ],
     },
     {
@@ -53,7 +54,7 @@ module.exports = (env = {}, argv = {}) => {
             },
           },
         },
-        ...styleRules,
+        ...makeStyleRules(isLib ? 'style-loader' : appStyleLoader),
         {
           test: /\.(png|jpe?g|gif|svg|webp|ico|woff2?|eot|ttf|otf|mp3|wav|ogg|m4a|pdf)$/i,
           type: 'javascript/auto',
@@ -61,7 +62,7 @@ module.exports = (env = {}, argv = {}) => {
             {
               loader: 'url-loader',
               options: {
-                limit: 8192,
+                limit: isLib ? 12 * 1024 * 1024 : 8192,
                 name: 'assets/[name].[hash:8].[ext]',
                 esModule: false,
               },
@@ -130,21 +131,13 @@ module.exports = (env = {}, argv = {}) => {
           root: 'Redux',
         },
       },
-      plugins: [
-        ...common.plugins,
-        ...(isProduction
-          ? [new MiniCssExtractPlugin({ filename: 'intelligent-band.css' })]
-          : []),
-      ],
+      plugins: [...common.plugins],
     };
   }
 
   return {
     ...common,
-    entry: {
-      main: path.resolve(__dirname, 'src/playground/index.jsx'),
-      'import-test': path.resolve(__dirname, 'src/playground/import-test.jsx'),
-    },
+    entry: path.resolve(__dirname, 'src/playground/index.jsx'),
     devtool: isProduction ? 'source-map' : 'eval-cheap-module-source-map',
     output: {
       path: path.resolve(__dirname, 'dist/app'),
@@ -158,12 +151,6 @@ module.exports = (env = {}, argv = {}) => {
       new HtmlWebpackPlugin({
         template: path.resolve(__dirname, 'public/index.html'),
         filename: 'index.html',
-        chunks: ['main'],
-      }),
-      new HtmlWebpackPlugin({
-        template: path.resolve(__dirname, 'public/import-test.html'),
-        filename: 'import-test.html',
-        chunks: ['import-test'],
       }),
       ...(isProduction
         ? [new MiniCssExtractPlugin({ filename: '[name].[contenthash:8].css' })]

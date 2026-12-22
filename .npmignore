@@ -1,0 +1,8 @@
+node_modules/
+dist/app/
+test-package/
+examples/
+.DS_Store
+*.log
+.tmp*
+intelligent-band-*.tgz

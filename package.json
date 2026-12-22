@@ -1,6 +1,6 @@
 {
   "name": "intelligent-band",
-  "version": "0.1.0",
+  "version": "0.0.7",
   "description": "Intelligent Band editor refactored into React components with Redux state.",
   "license": "ISC",
   "type": "commonjs",
@@ -18,8 +18,7 @@
       "require": "./dist/lib/intelligent-band.js",
       "import": "./dist/lib/intelligent-band.js",
       "default": "./dist/lib/intelligent-band.js"
-    },
-    "./styles.css": "./dist/lib/intelligent-band.css"
+    }
   },
   "scripts": {
     "dev": "webpack serve --config webpack.config.js --env target=app --mode development --open",

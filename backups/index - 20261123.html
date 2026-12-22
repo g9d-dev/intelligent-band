@@ -1,0 +1,3603 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<title>Intelligent Band 曲谱编辑器</title>
+<style>
+  *{box-sizing:border-box;}
+  html,body{height:100%;margin:0;}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    background:#0e1015;color:#dfe3ec;overflow:hidden;user-select:none;
+  }
+  .app{display:flex;flex-direction:column;height:100vh;}
+  .workspace{flex:1 1 auto;display:flex;min-height:0;}
+  .workspace-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;}
+  .instrument-drawer{
+    position:relative;z-index:25;
+    flex:0 0 0;width:0;overflow:hidden;background:#11141b;
+    border-right:1px solid transparent;transition:flex-basis .18s,width .18s;
+  }
+  .workspace.drawer-open .instrument-drawer{
+    flex-basis:184px;width:184px;border-right-color:#262b36;
+  }
+  .drawer-inner{width:184px;padding:12px 10px;}
+  .drawer-title{font-size:12px;font-weight:600;color:#e8eefc;margin-bottom:4px;}
+  .drawer-note{font-size:10px;line-height:1.5;color:#6d768a;margin-bottom:12px;}
+  .drawer-item{
+    height:38px;display:flex;align-items:center;gap:8px;padding:0 8px;margin-bottom:6px;
+    background:#1a1f29;border:1px solid #2b3240;border-radius:6px;
+    font-size:12px;color:#cfd6e4;cursor:grab;
+  }
+  .drawer-item:hover{background:#232b39;border-color:#3f7bff;}
+  .drawer-item .fa-grip-vertical{color:#6d768a;}
+
+  .toolbar{
+    flex:0 0 auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    padding:8px 14px;background:#181b23;border-bottom:1px solid #262b36;
+  }
+  .brand{font-size:14px;font-weight:600;color:#eaf0ff;letter-spacing:.5px;}
+  .field{display:flex;align-items:center;gap:6px;font-size:12px;color:#8b93a7;}
+  .field input,.field select{
+    background:#0f1218;border:1px solid #2b3240;color:#dfe3ec;border-radius:6px;
+    padding:4px 6px;font-size:12px;width:62px;outline:none;font-family:inherit;
+  }
+  .field input:focus,.field select:focus{border-color:#3f7bff;}
+  .readonly{
+    background:#0f1218;border:1px solid #2b3240;color:#8b93a7;border-radius:6px;
+    padding:4px 8px;font-size:12px;min-width:56px;text-align:center;
+  }
+  .toolgroup{display:flex;gap:6px;background:#11141b;padding:3px;border-radius:8px;border:1px solid #262b36;}
+  button{
+    background:#232936;border:1px solid #303849;color:#cfd6e4;border-radius:6px;
+    padding:5px 12px;font-size:12px;cursor:pointer;font-family:inherit;transition:.15s;
+  }
+  button:hover{background:#2b3242;}
+  button.active{background:#2f6fed;border-color:#4d8bff;color:#fff;}
+  button.ghost{background:transparent;}
+  button:disabled{cursor:not-allowed;}
+  button i{margin-right:5px;}
+  .brand i{margin-right:4px;}
+  .spacer{flex:1;}
+
+  .menu{position:relative;}
+  .menu-toggle{
+    min-width:86px;display:inline-flex;align-items:center;gap:6px;
+  }
+  .menu-toggle i{margin-right:0;}
+  .menu-toggle .menu-caret{
+    margin-left:auto;font-size:10px;color:#6d768a;transition:transform .15s;
+  }
+  .menu.open .menu-toggle .menu-caret{transform:rotate(180deg);}
+  .menu-popup{
+    display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:220;
+    min-width:220px;padding:5px;background:#151922;border:1px solid #303849;
+    border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.38);
+  }
+  .menu.open .menu-popup{display:block;}
+  .menu-popup button{
+    width:100%;display:grid;grid-template-columns:16px minmax(0,1fr) auto;
+    align-items:center;column-gap:8px;background:transparent;border:0;
+    text-align:left;padding:7px 9px;
+  }
+  .menu-popup button i{width:16px;margin:0;text-align:center;color:#8fa4c8;}
+  .menu-popup button:hover:not(:disabled){background:#232b39;}
+  .menu-popup button:disabled{opacity:.4;}
+  .menu-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .menu-shortcut{color:#6d768a;font-size:11px;white-space:nowrap;}
+  .menu-sep{height:1px;margin:5px 4px;background:#2b3240;}
+
+  .tracks-area{
+    flex:0 0 auto;display:flex;align-items:flex-start;
+    max-height:42vh;
+    background:#12151b;border-bottom:1px solid #262b36;
+    overflow:auto;
+  }
+  .labels-col{
+    position:sticky;left:0;flex:0 0 112px;
+    background:#14171e;border-right:1px solid #262b36;z-index:30;
+  }
+  .labels-head{
+    position:sticky;top:0;z-index:31;
+    height:28px;display:flex;align-items:center;padding:0 12px;
+    font-size:11px;color:#6d768a;border-bottom:1px solid #262b36;background:#14171e;
+  }
+  .labels-head button{margin-left:auto;padding:2px 6px;line-height:1;}
+  .labels-head button i{margin-right:0;}
+  .label{
+    position:relative;height:62px;display:flex;align-items:center;gap:8px;padding:0 10px;
+    font-size:12px;color:#aab3c5;border-bottom:1px solid #1e232d;cursor:grab;
+  }
+  .label:hover{background:#181d26;}
+  .label-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .label-del{
+    border:none;background:transparent;color:#6d768a;padding:2px 4px;font-size:11px;
+  }
+  .label-del:hover{color:#ff8b9b;background:transparent;}
+  .label-del i{margin-right:0;}
+  .label.dragging{opacity:.4;}
+  .label.drop-before::before,.label.drop-after::after{
+    content:'';position:absolute;left:0;right:0;height:2px;background:#5b9dff;z-index:2;
+  }
+  .label.drop-before::before{top:-1px;}
+  .label.drop-after::after{bottom:-1px;}
+  .label.drop-replace{outline:2px solid #ffd36e;outline-offset:-2px;}
+  .dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;}
+
+  .tracks-scroll{flex:0 0 auto;min-width:100%;position:relative;overflow:visible;}
+  .ruler{position:sticky;top:0;z-index:12;height:28px;background:#10131a;border-bottom:1px solid #262b36;cursor:pointer;}
+  .bar-label{
+    position:absolute;top:0;height:100%;font-size:10px;color:#6d768a;
+    padding-left:6px;line-height:28px;border-left:1px solid #2a3140;
+  }
+  .track{
+    position:relative;height:62px;border-bottom:1px solid #1e232d;
+    background-color:#151922;
+  }
+
+  .segment{
+    position:absolute;top:7px;bottom:7px;border-radius:7px;
+    border:1px solid rgba(255,255,255,.22);
+    overflow:hidden;cursor:grab;
+    display:flex;align-items:center;
+    box-shadow:0 2px 8px rgba(0,0,0,.35);
+    transition:box-shadow .12s;
+  }
+  .segment:hover{box-shadow:0 3px 14px rgba(0,0,0,.55);}
+  .segment.selected{ outline:2px solid #ffffff; outline-offset:1px; }
+  .segment.editing{
+    outline:2px solid #ff4d76; outline-offset:1px;
+    box-shadow:0 0 14px rgba(255,77,118,.55), 0 3px 14px rgba(0,0,0,.55);
+  }
+  .segment .handle{position:absolute;top:0;bottom:0;width:9px;cursor:ew-resize;z-index:3;}
+  .segment .handle.l{left:0;}
+  .segment .handle.r{right:0;}
+  .segment .handle:hover{background:rgba(255,255,255,.28);}
+  .seg-body{
+    padding:0 12px;font-size:11px;font-weight:600;color:#0b1020;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    text-shadow:0 1px 0 rgba(255,255,255,.25);pointer-events:none;
+  }
+
+  /* 段内音符缩略预览 / 重叠提示 */
+  .seg-preview{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:1;}
+  .preview-note{position:absolute;background:rgba(0,0,0,.42);border-radius:1px;}
+  .segment.overlap::after{
+    content:'';position:absolute;inset:0;border:2px dashed rgba(255,211,110,.95);
+    border-radius:6px;pointer-events:none;z-index:4;
+  }
+  .seg-overlap-badge{
+    position:absolute;right:4px;top:2px;z-index:5;padding:0 4px;border-radius:3px;
+    background:rgba(78,44,0,.88);color:#ffd36e;font-size:9px;line-height:12px;
+    pointer-events:none;white-space:nowrap;
+  }
+  .segment.overlap .seg-body{padding-right:58px;}
+  .overlap-zone{
+    position:absolute;top:7px;bottom:7px;pointer-events:none;z-index:8;
+    border:1px solid rgba(255,211,110,.95);border-radius:5px;
+    background:repeating-linear-gradient(45deg, rgba(255,211,110,.34) 0 5px, rgba(255,90,110,.18) 5px 10px);
+    box-shadow:0 0 10px rgba(255,211,110,.45), inset 0 0 8px rgba(0,0,0,.4);
+  }
+  .overlap-zone.mode-blend{
+    background:rgba(255,211,110,.14);border-color:rgba(255,211,110,.65);box-shadow:none;
+  }
+  .overlap-zone.mode-hatch{
+    background:repeating-linear-gradient(45deg, rgba(255,211,110,.34) 0 5px, rgba(255,90,110,.18) 5px 10px);
+    border-color:rgba(255,211,110,.95);box-shadow:none;
+  }
+
+  /* 界面设置弹窗 */
+  .modal-mask{
+    position:fixed;inset:0;z-index:800;display:flex;align-items:center;justify-content:center;
+    padding:24px;background:rgba(5,7,11,.72);backdrop-filter:blur(2px);
+  }
+  .modal-mask[hidden]{display:none;}
+  .modal{
+    width:min(430px,100%);background:#181b23;border:1px solid #303849;
+    border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.65);overflow:hidden;
+  }
+  .modal-head{
+    display:flex;align-items:center;padding:12px 16px;
+    border-bottom:1px solid #262b36;font-size:14px;color:#eaf0ff;
+  }
+  .modal-head strong{flex:1;}
+  .modal-close{
+    background:transparent;border:none;color:#8b93a7;font-size:16px;
+    padding:2px 8px;border-radius:6px;
+  }
+  .modal-close:hover{color:#fff;background:#2b3242;}
+  .modal-close i{margin-right:0;}
+  .modal-body{padding:18px 16px;display:flex;flex-direction:column;gap:18px;}
+  .setting-row{display:flex;align-items:center;gap:12px;font-size:12px;color:#aab3c5;}
+  .setting-row > label:first-child{flex:0 0 100px;}
+  .setting-row input[type=range]{flex:1;accent-color:#5b9dff;cursor:pointer;}
+  .setting-row select{
+    flex:1;background:#0f1218;border:1px solid #2b3240;color:#dfe3ec;
+    border-radius:6px;padding:5px 6px;font-size:12px;font-family:inherit;outline:none;
+  }
+  .setting-row select:focus{border-color:#3f7bff;}
+  .switch{position:relative;display:inline-block;width:38px;height:22px;flex:0 0 auto;}
+  .switch input{opacity:0;width:0;height:0;}
+  .switch-track{
+    position:absolute;inset:0;background:#3a4356;border-radius:22px;
+    transition:background .18s;cursor:pointer;
+  }
+  .switch-track::before{
+    content:'';position:absolute;left:3px;top:3px;width:16px;height:16px;
+    border-radius:50%;background:#dfe3ec;transition:transform .18s;
+  }
+  .switch input:checked + .switch-track{background:#2f6fed;}
+  .switch input:checked + .switch-track::before{transform:translateX(16px);}
+  .modal-note{margin:0;font-size:11px;color:#6d768a;line-height:1.6;}
+
+  .playhead{
+    position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;
+    background:#ff4d76;box-shadow:0 0 8px rgba(255,77,118,.9);
+    z-index:20;pointer-events:none;
+  }
+  .playhead .grip{
+    position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:20px;height:28px;pointer-events:auto;cursor:ew-resize;
+    display:flex;align-items:flex-start;justify-content:center;
+  }
+  .playhead .grip::after{
+    content:'';margin-top:2px;
+    width:0;height:0;
+    border-left:7px solid transparent;border-right:7px solid transparent;
+    border-top:10px solid #ff4d76;
+    filter:drop-shadow(0 0 5px rgba(255,77,118,.85));
+    transition:transform .1s;
+  }
+  .playhead .grip:hover::after{transform:scale(1.18);}
+
+  .editor{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;background:#0f1218;}
+  .ed-empty{
+    flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:10px;color:#55607a;font-size:14px;text-align:center;padding:20px;
+  }
+  .ed-empty-icon{font-size:44px;opacity:.45;}
+  .ed-empty .hint{font-size:12px;color:#3f4a5e;line-height:1.8;}
+  .ed-empty kbd{
+    display:inline-block;padding:1px 6px;background:#232936;border:1px solid #303849;
+    border-radius:4px;font-size:11px;color:#aab3c5;font-family:inherit;
+  }
+
+  .ed-head{
+    flex:0 0 auto;display:flex;align-items:center;gap:10px;
+    padding:8px 14px;background:#151922;border-bottom:1px solid #262b36;font-size:12px;
+  }
+  .ed-dot{width:10px;height:10px;border-radius:50%;}
+  .ed-head strong{font-size:13px;color:#e8eefc;}
+  .ed-meta{color:#7b8499;font-size:11px;}
+  .mini{padding:3px 10px;font-size:11px;}
+  .mini.danger{border-color:#5a2a33;color:#ff8b9b;}
+  .mini.danger:hover{background:#3a1a20;}
+
+  .ed-body{
+    flex:1 1 auto;min-height:0;display:flex;min-width:0;
+  }
+  .roll{flex:1 1 auto;min-width:0;min-height:0;overflow:auto;background:#0c0f14;}
+  .roll-inner{display:flex;align-items:flex-start;width:max-content;}
+  .keys{
+    position:sticky;left:0;z-index:30;flex:0 0 56px;
+    background:#161a22;border-right:1px solid #262b36;
+  }
+  .key{
+    height:14px;display:flex;align-items:center;justify-content:flex-end;
+    padding-right:6px;font-size:9px;color:#7c8598;
+    border-bottom:1px solid rgba(255,255,255,.04);background:#1a1f29;
+  }
+  .key.black{background:#12161d;color:#5b6478;}
+  .grid{position:relative;flex:0 0 auto;cursor:crosshair;}
+  .note{
+    position:absolute;z-index:1;border-radius:3px;cursor:grab;
+    box-shadow:0 1px 4px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.35);
+    transition:filter .1s, opacity .08s;
+  }
+  .note:hover{filter:brightness(1.35);}
+  .note:active{cursor:grabbing;}
+  .note .note-handle{position:absolute;top:0;bottom:0;width:6px;cursor:ew-resize;z-index:2;}
+  .note .note-handle.l{left:0;}
+  .note .note-handle.r{right:0;}
+  .note.selected{
+    outline:2px solid #ffffff;outline-offset:1px;
+    box-shadow:0 0 8px rgba(255,255,255,.75), 0 1px 4px rgba(0,0,0,.5);
+    z-index:5;filter:brightness(1.15);
+  }
+  .ghost-note{
+    position:absolute;z-index:0;border-radius:3px;pointer-events:none;
+    box-shadow:inset 0 0 0 1px rgba(0,0,0,.55);
+  }
+
+  .ed-playhead{
+    position:absolute;top:0;bottom:0;width:2px;margin-left:-1px;
+    background:#ff4d76;box-shadow:0 0 8px rgba(255,77,118,.9);
+    z-index:15;pointer-events:none;display:none;
+  }
+  .ed-playhead .ed-hit{
+    position:absolute;top:0;bottom:0;left:50%;transform:translateX(-50%);
+    width:12px;pointer-events:auto;cursor:ew-resize;
+  }
+  .ed-playhead .ed-hit::after{
+    content:'';
+    position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:0;height:0;
+    border-left:6px solid transparent;
+    border-right:6px solid transparent;
+    border-top:8px solid #ff4d76;
+    filter:drop-shadow(0 0 4px rgba(255,77,118,.85));
+  }
+
+  .note-sidebar{
+    flex:0 0 88px;
+    display:flex;flex-direction:column;align-items:center;
+    gap:8px;padding:12px 8px;
+    background:#151922;border-left:1px solid #262b36;
+    overflow:hidden;
+  }
+  .sb-title{font-size:12px;color:#aab3c5;font-weight:600;letter-spacing:.5px;}
+  .sb-hint{font-size:10px;color:#6d768a;text-align:center;line-height:1.4;}
+  .sb-slider{
+    writing-mode: vertical-lr;
+    direction: rtl;
+    width: 12px;
+    height: 150px;
+    accent-color:#5b9dff;
+    cursor:pointer;
+    margin: 4px 0;
+  }
+  .sb-input{
+    width:100%;
+    text-align:center;
+    background:#0f1218;border:1px solid #2b3240;color:#dfe3ec;
+    border-radius:4px;padding:3px 2px;font-size:12px;outline:none;
+    font-family:inherit;
+  }
+  .sb-input:focus{border-color:#3f7bff;}
+  .sb-sub{font-size:10px;color:#7b8499;text-align:center;line-height:1.4;}
+
+  ::-webkit-scrollbar{height:10px;width:10px;}
+  ::-webkit-scrollbar-track{background:#0d1016;}
+  ::-webkit-scrollbar-thumb{background:#2c3444;border-radius:6px;}
+  ::-webkit-scrollbar-thumb:hover{background:#3a4459;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="toolbar">
+    <div class="brand">Intelligent Band</div>
+    <div class="menu" id="fileMenu">
+      <button class="ghost menu-toggle" data-menu-toggle="file"><i class="fa-solid fa-folder"></i><span>文件</span><i class="fa-solid fa-caret-down menu-caret"></i></button>
+      <div class="menu-popup">
+        <button data-menu-act="saveItbd"><i class="fa-solid fa-floppy-disk"></i><span class="menu-label">导出工程</span><span class="menu-shortcut">保存 .itbd 文件</span></button>
+        <button data-menu-act="openItbd"><i class="fa-solid fa-folder-open"></i><span class="menu-label">导入工程</span><span class="menu-shortcut">打开 .itbd 文件</span></button>
+      </div>
+    </div>
+    <div class="menu" id="editMenu">
+      <button class="ghost menu-toggle" data-menu-toggle="edit"><i class="fa-solid fa-pen-to-square"></i><span>编辑</span><i class="fa-solid fa-caret-down menu-caret"></i></button>
+      <div class="menu-popup">
+        <button data-menu-act="copy"><i class="fa-solid fa-copy"></i><span class="menu-label">复制</span><span class="menu-shortcut">Ctrl+C</span></button>
+        <button data-menu-act="paste"><i class="fa-solid fa-paste"></i><span class="menu-label">粘贴</span><span class="menu-shortcut">Ctrl+V</span></button>
+        <button data-menu-act="cut"><i class="fa-solid fa-scissors"></i><span class="menu-label">剪切</span><span class="menu-shortcut">Ctrl+X</span></button>
+        <button data-menu-act="delete"><i class="fa-solid fa-trash-can"></i><span class="menu-label">删除</span><span class="menu-shortcut">Delete</span></button>
+        <div class="menu-sep"></div>
+        <button id="clearBtn" data-menu-act="clearAll"><i class="fa-solid fa-trash-can"></i><span class="menu-label">删除全部</span><span class="menu-shortcut">全部乐段</span></button>
+        <div class="menu-sep"></div>
+        <button data-menu-act="undo"><i class="fa-solid fa-rotate-left"></i><span class="menu-label">撤销</span><span class="menu-shortcut">Ctrl+Z</span></button>
+        <button data-menu-act="redo"><i class="fa-solid fa-rotate-right"></i><span class="menu-label">重做</span><span class="menu-shortcut">Ctrl+Y</span></button>
+      </div>
+    </div>
+    <button id="uiSettingsBtn" class="ghost menu-toggle" title="界面设置：乐段透明度 / 音符预览 / 乐段重叠显示"><i class="fa-solid fa-gear"></i>界面设置<i class="fa-solid fa-caret-down menu-caret"></i></button>
+    <input id="itbdInput" type="file" accept=".itbd,application/octet-stream" hidden>
+    
+    <div style="display: none" class="field"><label>小节</label><span id="barsDisplay" class="readonly">16</span></div>
+    <div class="spacer"></div>
+    <div class="toolgroup">
+      <button class="tool active" data-tool="select"><i class="fa-solid fa-arrow-pointer"></i>选择</button>
+      <button class="tool" data-tool="draw"><i class="fa-solid fa-pencil"></i>画笔</button>
+    </div>
+    <div class="spacer"></div>
+    <div class="field"><label>BPM</label><input id="bpmInput" type="number" value="120" min="40" max="240"></div>
+    <div class="field"><label>拍号</label>
+      <select id="meterSelect">
+        <option value="4">4 / 4</option>
+        <option value="3">3 / 4</option>
+        <option value="2">2 / 4</option>
+        <option value="6">6 / 8</option>
+      </select>
+    </div>
+    <button id="playBtn"><i class="fa-solid fa-play"></i>播放</button>
+    <button id="stopBtn" class="ghost"><i class="fa-solid fa-stop"></i>停止</button>
+    <button style="display: none;" id="undoBtn" class="ghost" title="撤销 (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i>撤销</button>
+    <button style="display: none;" id="redoBtn" class="ghost" title="重做 (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i>重做</button>
+  </header>
+
+  <div class="workspace" id="workspace">
+    <aside class="instrument-drawer" id="instrumentDrawer"></aside>
+    <div class="workspace-main">
+      <div class="tracks-area">
+        <div class="labels-col">
+          <div class="labels-head">
+            <span>乐器</span>
+            <button id="addTrackBtn" class="ghost" title="添加乐器"><i class="fa-solid fa-plus"></i></button>
+          </div>
+          <div id="labels"></div>
+        </div>
+        <div class="tracks-scroll" id="tracksScroll">
+          <div class="ruler" id="ruler"></div>
+          <div id="tracks"></div>
+          <div class="playhead" id="playhead"><div class="grip" title="拖拽调整播放进度"></div></div>
+        </div>
+      </div>
+
+      <div class="editor" id="editor"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-mask" id="uiModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="uiModalTitle">
+    <div class="modal-head">
+      <strong id="uiModalTitle">界面设置</strong>
+      <button class="modal-close" id="uiModalClose" title="关闭"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="setting-row">
+        <label for="segOpacity">乐段透明度：</label>
+        <input id="segOpacity" type="range" min="20" max="100" step="5" value="82">
+        <span id="segOpacityVal" class="readonly" style="min-width:44px">82%</span>
+      </div>
+      <div class="setting-row">
+        <label for="ghostOpacity" title="其他乐段音符阴影的条纹不透明度">阴影透明度</label>
+        <input id="ghostOpacity" type="range" min="5" max="70" step="5" value="25">
+        <span id="ghostOpacityVal" class="readonly" style="min-width:44px">25%</span>
+      </div>
+      <div class="setting-row">
+        <label for="overlapMode">乐段重叠时：</label>
+        <select id="overlapMode">
+          <option value="both">高亮 + 混合</option>
+          <option value="blend">透明混合</option>
+          <option value="hatch">斜纹标注</option>
+          <option value="off">关闭</option>
+        </select>
+      </div>
+      <div class="setting-row">
+        <label for="previewToggle">来自其他乐段音符预览：</label>
+        <label class="switch" title="在段块上以半透明黑色绘制音符缩略预览">
+          <input id="previewToggle" type="checkbox" checked>
+          <span class="switch-track"></span>
+        </label>
+      </div>
+      <p class="modal-note">偏好会自动保存到本地浏览器。</p>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   常量 & 状态
+   ============================================================ */
+const INSTRUMENTS = [
+  { id:'lead',  name:'主音 Lead',  color:'#5b9dff', synth:'lead'  },
+  { id:'pad',   name:'和声 Pad',   color:'#4dd4ac', synth:'pad'   },
+  { id:'bass',  name:'贝斯 Bass',  color:'#ffb454', synth:'bass'  },
+  { id:'drum',  name:'鼓组 Drum',  color:'#ff6f91', synth:'drum'  },
+  { id:'piano', name:'钢琴 Piano', color:'#c78bff', synth:'piano' },
+  { id:'flute', name:'笛子 Flute', color:'#ffd36e', synth:'flute' },
+];
+
+const SNAP       = 0.25;
+const ROW_H      = 14;
+const ED_PX_BEAT = 96;
+const STEP       = 0.25;
+const STEP_W     = ED_PX_BEAT * STEP;
+const LOW_PITCH  = 21;
+const HIGH_PITCH = 108;
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const MIN_BARS   = 8;
+const EXPAND_LOW = 0.5;
+const EXPAND_HIGH= 2 / 3;
+const SHRINK_K   = 0.5;
+const PAD_BARS   = 4;
+const DRAG_THRESHOLD = 5;
+const MAX_HISTORY = 100;
+const DEFAULT_VOLUME = 100;
+const VOL_MIN_OPACITY = 0.3;
+const UI_PREFS_KEY = 'intelligent-band:ui-prefs';
+const OVERLAP_MODES = ['both', 'blend', 'hatch', 'off'];
+
+const state = {
+  bpm: 120,
+  beatsPerBar: 4,
+  bars: 16,
+  pxPerBeat: 56,
+  tool: 'select',
+  tracks: INSTRUMENTS.map(i => ({ id: i.id, type: i.id })),
+  segments: [],
+  selectedSegIds: new Set(),
+  selectedNoteIds: new Set(),
+  editingSegId: null,
+  focus: null,
+  seq: 1,
+  previewNotes: true,
+  segmentOpacity: 82,
+  overlapMode: 'both',
+  ghostNoteOpacity: 25,
+};
+
+let clip = null;
+
+function trackById(trackId){
+  return state.tracks.find(t => t.id === trackId) || null;
+}
+function trackDef(trackId){
+  const track = trackById(trackId);
+  const baseId = track ? track.type : trackId;
+  return INSTRUMENTS.find(i => i.id === baseId) || null;
+}
+function trackDisplayName(trackId){
+  const track = trackById(trackId);
+  const def = trackDef(trackId);
+  if (!track || !def) return '未知乐器';
+  const same = state.tracks.filter(t => t.type === track.type);
+  const n = same.findIndex(t => t.id === trackId) + 1;
+  return n > 1 ? `${def.name} ${n}` : def.name;
+}
+function instrumentOf(trackId){
+  const def = trackDef(trackId);
+  if (!def) return null;
+  return { ...def, id: trackId, type: def.id, name: trackDisplayName(trackId) };
+}
+
+/* ============================================================
+   撤销 / 重做
+   ============================================================ */
+let history = [];
+let future = [];
+let pendingSnapshot = null;
+
+function snapshot(){
+  return {
+    tracks: JSON.parse(JSON.stringify(state.tracks)),
+    segments: JSON.parse(JSON.stringify(state.segments)),
+    seq: state.seq,
+    bpm: state.bpm,
+    beatsPerBar: state.beatsPerBar,
+    selectedSegIds: [...state.selectedSegIds],
+    selectedNoteIds: [...state.selectedNoteIds],
+    editingSegId: state.editingSegId,
+    focus: state.focus,
+    bars: state.bars,
+  };
+}
+function pushHistory(){
+  history.push(snapshot());
+  if (history.length > MAX_HISTORY) history.shift();
+  future = [];
+}
+function beginInteraction(){
+  if (pendingSnapshot === null) pendingSnapshot = snapshot();
+}
+function commitInteraction(){
+  if (pendingSnapshot){
+    history.push(pendingSnapshot);
+    if (history.length > MAX_HISTORY) history.shift();
+    future = [];
+    pendingSnapshot = null;
+  }
+}
+function applySnapshot(snap){
+  state.tracks = JSON.parse(JSON.stringify(snap.tracks || []));
+  state.segments = JSON.parse(JSON.stringify(snap.segments));
+  if (isNum(snap.seq)) state.seq = snap.seq;
+  if (isNum(snap.bpm)) state.bpm = clamp(snap.bpm, 40, 240);
+  if (isNum(snap.beatsPerBar)) state.beatsPerBar = clamp(snap.beatsPerBar, 1, 16);
+  $('#bpmInput').value = state.bpm;
+  $('#meterSelect').value = String(state.beatsPerBar);
+  state.selectedSegIds = new Set(snap.selectedSegIds);
+  state.selectedNoteIds = new Set(snap.selectedNoteIds);
+  state.editingSegId = snap.editingSegId;
+  state.focus = snap.focus;
+  state.bars = snap.bars;
+  playheadBeat = clamp(playheadBeat, 0, totalBeats());
+  renderTracks();
+  updateTrackWidths();
+  renderEditor();
+  updateBarsDisplay();
+  updatePlayheadUI(playheadBeat);
+  updateUndoRedoUI();
+}
+function updateUndoRedoUI(){
+  const canUndo = history.length > 0;
+  const canRedo = future.length > 0;
+  $('#undoBtn').disabled = !canUndo;
+  $('#redoBtn').disabled = !canRedo;
+  $('#undoBtn').style.opacity = canUndo ? '1' : '.45';
+  $('#redoBtn').style.opacity = canRedo ? '1' : '.45';
+  document.querySelectorAll('[data-menu-act="undo"]').forEach(b => { b.disabled = !canUndo; });
+  document.querySelectorAll('[data-menu-act="redo"]').forEach(b => { b.disabled = !canRedo; });
+}
+
+/* ============================================================
+   乐器轨道管理（项目内数据，不保存为偏好）
+   ============================================================ */
+let trackDrag = null;
+
+function renderInstrumentDrawer(){
+  instrumentDrawer.innerHTML = `
+    <div class="drawer-inner">
+      <div class="drawer-title">添加乐器</div>
+      <div class="drawer-note">拖到乐器栏缝隙插入；拖到乐器上替换该轨道。同类乐器可重复添加。</div>
+      ${INSTRUMENTS.map(i => `
+        <div class="drawer-item" draggable="true" data-type="${i.id}" title="拖拽到乐器栏">
+          <i class="fa-solid fa-grip-vertical"></i>
+          <span class="dot" style="background:${i.color}"></span>
+          <span>${i.name}</span>
+        </div>`).join('')}
+    </div>`;
+}
+function toggleInstrumentDrawer(force){
+  const open = force == null ? !workspace.classList.contains('drawer-open') : !!force;
+  workspace.classList.toggle('drawer-open', open);
+  $('#addTrackBtn').classList.toggle('active', open);
+}
+function readTrackDrag(e){
+  if (trackDrag) return trackDrag;
+  try{
+    const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+    return data && (data.kind === 'move' || data.kind === 'new') ? data : null;
+  }catch(_){ return null; }
+}
+function clearDropMarks(){
+  labelsEl.querySelectorAll('.label').forEach(l => {
+    l.classList.remove('drop-before', 'drop-after', 'drop-replace');
+  });
+}
+function inMiddleBand(y, rect){
+  const r = (y - rect.top) / rect.height;
+  return r > .22 && r < .78;
+}
+function dropIndexFromEls(els, y){
+  const list = [...els];
+  const idx = list.findIndex(el => {
+    const r = el.getBoundingClientRect();
+    return y < (r.top + r.bottom) / 2;
+  });
+  return idx < 0 ? list.length : idx;
+}
+function dropTargetInfo(e, source){
+  const fromTracks = source === 'tracks';
+  const els = fromTracks
+    ? tracksEl.querySelectorAll('.track')
+    : labelsEl.querySelectorAll('.label');
+  const index = dropIndexFromEls(els, e.clientY);
+  const hit = fromTracks ? e.target.closest('.track') : e.target.closest('.label');
+  let replaceId = null;
+  if (trackDrag && trackDrag.kind === 'new' && hit){
+    const id = fromTracks ? hit.dataset.inst : hit.dataset.trackId;
+    if (id && inMiddleBand(e.clientY, hit.getBoundingClientRect())) replaceId = id;
+  }
+  return { index, replaceId };
+}
+function showDropMark(index, replaceId){
+  clearDropMarks();
+  const labels = [...labelsEl.querySelectorAll('.label')];
+  if (replaceId){
+    const lb = labels.find(l => l.dataset.trackId === replaceId);
+    if (lb) lb.classList.add('drop-replace');
+    return;
+  }
+  if (index < labels.length) labels[index].classList.add('drop-before');
+  else if (labels.length) labels[labels.length - 1].classList.add('drop-after');
+}
+function makeTrackId(type){
+  let id;
+  do{ id = `${type}-${state.seq++}`; }
+  while (state.tracks.some(t => t.id === id));
+  return id;
+}
+function refreshTrackUI(){
+  renderTracks();
+  renderEditor();
+  updateUndoRedoUI();
+}
+function insertOrReplaceTrack(type, index, replaceId){
+  if (!INSTRUMENTS.some(i => i.id === type)) return;
+  pushHistory();
+  if (replaceId && trackById(replaceId)){
+    trackById(replaceId).type = type;
+  }else{
+    state.tracks.splice(clamp(index, 0, state.tracks.length), 0, {
+      id: makeTrackId(type), type,
+    });
+  }
+  refreshTrackUI();
+  flashHint(replaceId ? '已替换乐器' : '已添加乐器');
+}
+function reorderTrack(trackId, rawIndex){
+  const from = state.tracks.findIndex(t => t.id === trackId);
+  if (from < 0) return;
+  let to = clamp(rawIndex, 0, state.tracks.length);
+  if (from < to) to--;
+  if (to === from) return;
+  pushHistory();
+  const [track] = state.tracks.splice(from, 1);
+  state.tracks.splice(to, 0, track);
+  refreshTrackUI();
+  flashHint('已调整乐器顺序');
+}
+function deleteTrack(trackId){
+  if (!trackById(trackId)) return;
+  pushHistory();
+  state.tracks = state.tracks.filter(t => t.id !== trackId);
+  state.segments = state.segments.filter(s => s.inst !== trackId);
+  state.selectedSegIds.clear();
+  state.selectedNoteIds.clear();
+  if (!state.segments.some(s => s.id === state.editingSegId)){
+    state.editingSegId = null;
+    state.focus = null;
+  }
+  autoBars();
+  refreshTrackUI();
+  flashHint('已删除乐器');
+}
+function undo(){
+  if (!history.length){ flashHint('无可撤销操作'); return; }
+  future.push(snapshot());
+  if (future.length > MAX_HISTORY) future.shift();
+  applySnapshot(history.pop());
+  flashHint('已撤销');
+}
+function redo(){
+  if (!future.length){ flashHint('无可重做操作'); return; }
+  history.push(snapshot());
+  if (history.length > MAX_HISTORY) history.shift();
+  applySnapshot(future.pop());
+  flashHint('已重做');
+}
+
+/* ============================================================
+   工具
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const totalBeats = () => state.bars * state.beatsPerBar;
+const snapBeat   = b => Math.round(b / SNAP) * SNAP;
+const clamp      = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt        = n => (Math.round(n * 100) / 100).toFixed(2);
+const isNum      = v => typeof v === 'number' && isFinite(v);
+function hexA(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${a})`;
+}
+function volOf(note){
+  const v = note.volume;
+  return (v == null || !isNum(v)) ? DEFAULT_VOLUME : clamp(v, 0, 100);
+}
+function opacityOf(volume){
+  return VOL_MIN_OPACITY + (1 - VOL_MIN_OPACITY) * clamp(volume, 0, 100) / 100;
+}
+
+/* ============================================================
+   Standard MIDI File 最小读写（仅处理 Note On/Off 与基础 Meta）
+   ============================================================ */
+const MIDI_PPQ = 480;
+function midiReadId(view, offset){
+  return String.fromCharCode(view.getUint8(offset), view.getUint8(offset + 1),
+    view.getUint8(offset + 2), view.getUint8(offset + 3));
+}
+function midiReadVLQ(view, cursor){
+  let value = 0, byte = 0;
+  do{
+    if (cursor.offset >= view.byteLength) throw new Error('MIDI 数据不完整');
+    byte = view.getUint8(cursor.offset++);
+    value = (value << 7) | (byte & 0x7f);
+  }while (byte & 0x80);
+  return value;
+}
+function parseMidi(buffer){
+  const view = new DataView(buffer);
+  if (view.byteLength < 14 || midiReadId(view, 0) !== 'MThd') throw new Error('不是有效的 MIDI 文件');
+  const headerLen = view.getUint32(4, false);
+  if (headerLen < 6) throw new Error('MIDI 文件头无效');
+  const ntrks = view.getUint16(10, false);
+  const division = view.getUint16(12, false);
+  if (!(division & 0x7fff)) throw new Error('暂不支持 SMPTE 时间格式的 MIDI');
+  const ppq = division;
+  let offset = 8 + headerLen;
+  let tempo = 500000;
+  let skippedTicks = 0;
+  const open = new Map();
+  const notes = [];
+
+  for (let t = 0; t < ntrks && offset + 8 <= view.byteLength; t++){
+    const id = midiReadId(view, offset);
+    const size = view.getUint32(offset + 4, false);
+    const end = Math.min(view.byteLength, offset + 8 + size);
+    if (id !== 'MTrk'){ offset = end; continue; }
+    let p = offset + 8;
+    let absTick = 0;
+    let running = null;
+    while (p < end){
+      const cursor = { offset: p };
+      absTick += midiReadVLQ(view, cursor);
+      p = cursor.offset;
+      if (p >= end) throw new Error('MIDI 事件数据不完整');
+      let status = view.getUint8(p);
+      if (status & 0x80){
+        running = (status >= 0x80 && status <= 0xef) ? status : null;
+        p++;
+      }else if (running != null){ status = running; }
+      else throw new Error('MIDI 事件缺少状态字节');
+
+      if (status === 0xff){
+        if (p >= end) throw new Error('MIDI Meta 事件不完整');
+        const meta = view.getUint8(p++);
+        const lenCur = { offset: p };
+        const len = midiReadVLQ(view, lenCur);
+        p = lenCur.offset;
+        if (meta === 0x51 && len >= 3 && p + 3 <= end){
+          tempo = (view.getUint8(p) << 16) | (view.getUint8(p + 1) << 8) | view.getUint8(p + 2);
+        }
+        p += len;
+      }else if (status === 0xf0 || status === 0xf7){
+        const lenCur = { offset: p };
+        const len = midiReadVLQ(view, lenCur);
+        p = Math.min(end, lenCur.offset + len);
+      }else{
+        const type = status & 0xf0;
+        const dataLen = (type === 0xc0 || type === 0xd0) ? 1 : 2;
+        if (p + dataLen > end) throw new Error('MIDI 通道事件不完整');
+        const d1 = view.getUint8(p);
+        const d2 = dataLen === 2 ? view.getUint8(p + 1) : 0;
+        p += dataLen;
+        if (type === 0x90 && d2 > 0){
+          const key = status + ':' + d1;
+          if (!open.has(key)) open.set(key, []);
+          open.get(key).push({ tick: absTick, velocity: d2 });
+        }else if (type === 0x80 || (type === 0x90 && d2 === 0)){
+          const key = (0x90 | (status & 0x0f)) + ':' + d1;
+          const stack = open.get(key);
+          if (stack && stack.length){
+            const on = stack.pop();
+            const lenTicks = absTick - on.tick;
+            if (lenTicks > 0) notes.push({ startTick: on.tick, lenTick: lenTicks, pitch: d1, velocity: on.velocity });
+            else skippedTicks++;
+          }else skippedTicks++;
+        }
+      }
+    }
+    offset = end;
+  }
+  if (!notes.length) throw new Error('MIDI 文件中没有可导入的音符');
+  notes.sort((a, b) => a.startTick - b.startTick || a.pitch - b.pitch);
+  return { notes, ppq, tempo, skippedTicks };
+}
+function midiWriteVLQ(value, out){
+  let buf = value & 0x7f;
+  while ((value >>= 7) > 0) buf = (buf << 8) | ((value & 0x7f) | 0x80);
+  while (true){
+    out.push(buf & 0xff);
+    if (buf & 0x80) buf >>= 8;
+    else break;
+  }
+}
+function midiWrite16(out, value){ out.push((value >> 8) & 0xff, value & 0xff); }
+function midiWrite32(out, value){
+  out.push((value >>> 24) & 0xff, (value >>> 16) & 0xff, (value >>> 8) & 0xff, value & 0xff);
+}
+function midiWriteStr(out, str){
+  for (let i = 0; i < str.length; i++) out.push(str.charCodeAt(i) & 0xff);
+}
+function serializeMidi(seg){
+  const out = [];
+  midiWriteStr(out, 'MThd');
+  midiWrite32(out, 6);
+  midiWrite16(out, 0);
+  midiWrite16(out, 1);
+  midiWrite16(out, MIDI_PPQ);
+
+  midiWriteStr(out, 'MTrk');
+  const trackLenOffset = out.length;
+  midiWrite32(out, 0);
+
+  const usPerBeat = clamp(Math.round(60000000 / clamp(state.bpm, 40, 240)), 1, 0xffffff);
+  const events = [
+    { tick: 0, order: 0, data: [0xff, 0x51, 0x03, (usPerBeat >> 16) & 0xff, (usPerBeat >> 8) & 0xff, usPerBeat & 0xff] },
+    { tick: 0, order: 0, data: [0xff, 0x58, 0x04, clamp(state.beatsPerBar, 1, 16), 2, 24, 8] },
+  ];
+  let endTick = 0;
+  for (const n of seg.notes){
+    if (!isNum(n.start) || !isNum(n.len)) continue;
+    const start = clamp(n.start, 0, seg.len);
+    const end = clamp(start + Math.max(STEP, n.len), 0, seg.len);
+    if (end <= start) continue;
+    const pitch = clamp(Math.round(n.pitch), LOW_PITCH, HIGH_PITCH);
+    const vel = clamp(Math.round(volOf(n) / 100 * 127), 1, 127);
+    const onTick = Math.round(start * MIDI_PPQ);
+    const offTick = Math.round(end * MIDI_PPQ);
+    events.push({ tick: onTick, order: 2, data: [0x90, pitch, vel] });
+    events.push({ tick: offTick, order: 1, data: [0x80, pitch, 0] });
+    endTick = Math.max(endTick, offTick);
+  }
+  events.push({ tick: endTick, order: 3, data: [0xff, 0x2f, 0x00] });
+  events.sort((a, b) => a.tick - b.tick || a.order - b.order);
+
+  let lastTick = 0;
+  for (const ev of events){
+    midiWriteVLQ(Math.max(0, ev.tick - lastTick), out);
+    lastTick = ev.tick;
+    for (const b of ev.data) out.push(b & 0xff);
+  }
+  const trackLen = out.length - trackLenOffset - 4;
+  out[trackLenOffset] = (trackLen >>> 24) & 0xff;
+  out[trackLenOffset + 1] = (trackLen >>> 16) & 0xff;
+  out[trackLenOffset + 2] = (trackLen >>> 8) & 0xff;
+  out[trackLenOffset + 3] = trackLen & 0xff;
+  return new Uint8Array(out);
+}
+function segMidiFileName(seg){
+  const inst = instrumentOf(seg.inst);
+  const base = (inst ? inst.name : '乐段').replace(/[^\w\u4e00-\u9fa5-]+/g, '_');
+  return `${base}_seg${seg.id}.mid`;
+}
+async function importMidiFile(file){
+  const seg = getEditingSeg();
+  if (!seg){ flashHint('请先选择一个乐段'); return; }
+  let parsed;
+  try{
+    parsed = parseMidi(await file.arrayBuffer());
+  }catch(err){
+    flashHint('MIDI 导入失败：' + (err && err.message ? err.message : '未知错误'));
+    return;
+  }
+
+  const append = seg.notes.length > 0 && !confirm(
+    `导入将覆盖当前乐段的 ${seg.notes.length} 个音符。\n确定 = 覆盖，取消 = 追加。`
+  );
+  let clampedPitch = 0;
+  const notes = [];
+  for (const ev of parsed.notes){
+    let start = snapBeat(ev.startTick / parsed.ppq);
+    let len   = snapBeat(ev.lenTick / parsed.ppq);
+    let pitch = Math.round(ev.pitch);
+    if (pitch < LOW_PITCH || pitch > HIGH_PITCH){
+      pitch = clamp(pitch, LOW_PITCH, HIGH_PITCH);
+      clampedPitch++;
+    }
+    if (!isNum(start) || !isNum(len)) continue;
+    if (start < 0){ len += start; start = 0; }
+    len = Math.max(STEP, len);
+    if (len <= 0) continue;
+    notes.push({
+      start,
+      len,
+      pitch,
+      volume: clamp(Math.round(ev.velocity / 127 * 100), 1, 100),
+    });
+  }
+  if (!notes.length){
+    flashHint('MIDI 中没有可导入的音符');
+    return;
+  }
+
+  pushHistory();
+  const next = append ? seg.notes.slice() : [];
+  for (const n of notes) next.push({ id: state.seq++, ...n });
+  seg.notes = next;
+
+  let maxNoteEnd = 0;
+  for (const n of next) maxNoteEnd = Math.max(maxNoteEnd, n.start + n.len);
+  const oldLen = seg.len;
+  seg.len = Math.max(SNAP, snapBeat(maxNoteEnd));
+  ensureBarsForEnd(seg.start + seg.len);
+
+  state.selectedNoteIds.clear();
+  state.focus = 'segment';
+  renderSegments();
+  renderEditor();
+  updateUndoRedoUI();
+
+  const msg = [`已导入 ${notes.length} 个音符`];
+  if (append) msg.push('已追加到当前乐段');
+  if (seg.len !== oldLen) msg.push(`段长度已调整为 ${fmt(seg.len)} 拍`);
+  if (clampedPitch) msg.push(`${clampedPitch} 个音高已限制到编辑器范围`);
+  if (parsed.skippedTicks) msg.push(`${parsed.skippedTicks} 个未配对音符已忽略`);
+  flashHint(msg.join(' · '));
+}
+function downloadSegmentMidi(){
+  const seg = getEditingSeg();
+  if (!seg){ flashHint('请先选择一个乐段'); return; }
+  if (!seg.notes.length){ flashHint('当前乐段没有可导出的音符'); return; }
+  const data = serializeMidi(seg);
+  const blob = new Blob([data], { type: 'audio/midi' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = segMidiFileName(seg);
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  flashHint('已导出当前乐段 MIDI');
+}
+
+/* ============================================================
+   .itbd 工程文件：gzip 压缩 JSON
+   ============================================================ */
+const ITBD_APP = 'intelligent-band';
+const ITBD_VERSION = 1;
+const ITBD_MAX_BARS = 1024;
+
+function buildItbdPayload(){
+  return {
+    app: ITBD_APP,
+    version: ITBD_VERSION,
+    format: 'gzip-json',
+    bpm: state.bpm,
+    beatsPerBar: state.beatsPerBar,
+    grid: SNAP,
+    bars: state.bars,
+    tracks: state.tracks.map((t, i) => ({ id: t.id, type: t.type, order: i })),
+    segments: state.segments.map(s => ({
+      id: s.id,
+      inst: s.inst,
+      start: s.start,
+      len: s.len,
+      notes: s.notes.map(n => ({
+        id: n.id, start: n.start, len: n.len, pitch: n.pitch, volume: volOf(n),
+      })),
+    })),
+  };
+}
+async function encodeItbdJson(payload){
+  const raw = new TextEncoder().encode(JSON.stringify(payload));
+  if (typeof CompressionStream !== 'function') return raw;
+  const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function decodeItbdJson(buffer){
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b){
+    if (typeof DecompressionStream !== 'function') throw new Error('当前浏览器不支持 gzip 解压');
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return JSON.parse(await new Response(stream).text());
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function itbdPeekTrailingId(value, used, ref){
+  const m = String(value == null ? '' : value).match(/(\d+)$/);
+  if (!m) return;
+  const n = Number(m[1]);
+  if (n >= 1){
+    used.add(n);
+    ref.next = Math.max(ref.next, n + 1);
+  }
+}
+function itbdTakeId(value, used, ref){
+  const n = Math.round(Number(value));
+  if (Number.isFinite(n) && n >= 1 && !used.has(n)){
+    used.add(n);
+    ref.next = Math.max(ref.next, n + 1);
+    return n;
+  }
+  while (used.has(ref.next)) ref.next++;
+  const id = ref.next++;
+  used.add(id);
+  return id;
+}
+function normalizeItbd(data){
+  if (!data || typeof data !== 'object') throw new Error('文件内容不是有效工程');
+  if (data.app && data.app !== ITBD_APP) throw new Error('不是 Intelligent Band 工程文件');
+  if (isNum(data.version) && data.version > ITBD_VERSION) throw new Error('文件版本过新');
+  const num = (v, fallback) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const bpm = clamp(Math.round(num(data.bpm, 120)), 40, 240);
+  const beatsPerBar = clamp(Math.round(num(data.beatsPerBar, 4)), 1, 16);
+  const rawTracks = Array.isArray(data.tracks) ? data.tracks : [];
+  if (!rawTracks.length) throw new Error('文件缺少乐器轨道');
+
+  const usedIds = new Set();
+  const ref = { next: 1 };
+  const tracks = [];
+  const trackMap = new Map();
+  const trackIds = new Set();
+  for (const raw of rawTracks){
+    if (!raw || typeof raw !== 'object') continue;
+    const type = String(raw.type || raw.id || '');
+    if (!INSTRUMENTS.some(i => i.id === type)) continue;
+    const rawId = String(raw.id || '');
+    itbdPeekTrailingId(rawId, usedIds, ref);
+    let id = rawId;
+    if (!id || trackIds.has(id)) id = `${type}-${itbdTakeId(null, usedIds, ref)}`;
+    trackIds.add(id);
+    trackMap.set(rawId || id, id);
+    tracks.push({ id, type });
+  }
+  if (!tracks.length) throw new Error('文件中没有可用乐器');
+
+  const segments = [];
+  let maxEnd = 0;
+  for (const raw of (Array.isArray(data.segments) ? data.segments : [])){
+    if (!raw || typeof raw !== 'object') continue;
+    const rawInst = String(raw.inst || '');
+    const inst = trackMap.get(rawInst) || (trackIds.has(rawInst) ? rawInst : null);
+    if (!inst) continue;
+
+    const notes = [];
+    let noteMaxEnd = 0;
+    for (const rn of (Array.isArray(raw.notes) ? raw.notes : [])){
+      if (!rn || typeof rn !== 'object') continue;
+      const start = clamp(num(rn.start, 0), 0, 100000);
+      const len = Math.max(STEP, snapBeat(num(rn.len, STEP)));
+      const pitch = clamp(Math.round(num(rn.pitch, 60)), LOW_PITCH, HIGH_PITCH);
+      const volume = clamp(num(rn.volume, DEFAULT_VOLUME), 0, 100);
+      notes.push({ id: itbdTakeId(rn.id, usedIds, ref), start, len, pitch, volume });
+      noteMaxEnd = Math.max(noteMaxEnd, start + len);
+    }
+    const rawLen = num(raw.len, Math.max(STEP, noteMaxEnd));
+    const len = Math.max(STEP, snapBeat(rawLen), noteMaxEnd);
+    const start = clamp(num(raw.start, 0), 0, 100000);
+    segments.push({ id: itbdTakeId(raw.id, usedIds, ref), inst, start, len, notes });
+    maxEnd = Math.max(maxEnd, start + len);
+  }
+
+  const neededBars = Math.max(MIN_BARS, Math.ceil(maxEnd / beatsPerBar) + PAD_BARS);
+  const bars = clamp(Math.max(Math.round(num(data.bars, MIN_BARS)), neededBars), MIN_BARS, ITBD_MAX_BARS);
+  return { bpm, beatsPerBar, bars, tracks, segments, seq: ref.next };
+}
+async function saveItbd(){
+  try{
+    const bytes = await encodeItbdJson(buildItbdPayload());
+    const blob = new Blob([bytes], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `intelligent-band-${new Date().toISOString().slice(0, 10)}.itbd`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    flashHint(`已保存 .itbd（${bytes.length} 字节）`);
+  }catch(err){
+    flashHint('保存 .itbd 失败：' + (err && err.message ? err.message : '未知错误'));
+  }
+}
+async function loadItbdFile(file){
+  try{
+    const data = await decodeItbdJson(await file.arrayBuffer());
+    const project = normalizeItbd(data);
+    if (playing) stopPlayback();
+    pushHistory();
+    state.bpm = project.bpm;
+    state.beatsPerBar = project.beatsPerBar;
+    state.bars = project.bars;
+    state.tracks = project.tracks;
+    state.segments = project.segments;
+    state.seq = project.seq;
+    state.selectedSegIds.clear();
+    state.selectedNoteIds.clear();
+    state.editingSegId = null;
+    state.focus = null;
+    clip = null;
+    playheadBeat = 0;
+    $('#bpmInput').value = state.bpm;
+    $('#meterSelect').value = String(state.beatsPerBar);
+    renderAll();
+    updateTrackWidths();
+    updatePlayheadUI(0);
+    updatePlayUI();
+    flashHint(`已读取 .itbd：${project.tracks.length} 个乐器 / ${project.segments.length} 个乐段`);
+  }catch(err){
+    flashHint('读取 .itbd 失败：' + (err && err.message ? err.message : '未知错误'));
+  }
+}
+function segOpacityValue(){
+  return clamp(state.segmentOpacity, 20, 100) / 100;
+}
+/* 全局音高范围：保证不同段的音符预览使用同一比例尺，便于重叠时对照 */
+function previewPitchRange(){
+  let lo = Infinity, hi = -Infinity;
+  for (const seg of state.segments){
+    for (const n of seg.notes){
+      if (isNum(n.pitch)){ lo = Math.min(lo, n.pitch); hi = Math.max(hi, n.pitch); }
+    }
+  }
+  if (!isFinite(lo)){ lo = 36; hi = 96; }
+  lo = clamp(Math.floor(lo) - 2, 0, 127);
+  hi = clamp(Math.ceil(hi) + 2, lo + 1, 127);
+  return [lo, hi];
+}
+/* 同一乐器轨道内的段区间求交，输出重叠段与重叠区域 */
+function findOverlaps(){
+  const byInst = {};
+  for (const seg of state.segments){
+    (byInst[seg.inst] || (byInst[seg.inst] = [])).push(seg);
+  }
+  const peers = new Map();
+  const zoneMap = new Map();
+  for (const inst in byInst){
+    const arr = byInst[inst].slice().sort((a, b) => a.start - b.start);
+    for (let i = 0; i < arr.length; i++){
+      const a = arr[i];
+      const aEnd = a.start + a.len;
+      for (let j = i + 1; j < arr.length; j++){
+        const b = arr[j];
+        if (b.start >= aEnd - 1e-6) break;
+        const s = Math.max(a.start, b.start);
+        const e = Math.min(aEnd, b.start + b.len);
+        if (e - s <= 1e-6) continue;
+        if (!peers.has(a.id)) peers.set(a.id, new Set());
+        if (!peers.has(b.id)) peers.set(b.id, new Set());
+        peers.get(a.id).add(b.id);
+        peers.get(b.id).add(a.id);
+        const key = inst + '|' + fmt(s) + '|' + fmt(e);
+        const prev = zoneMap.get(key);
+        if (prev) prev.count++;
+        else zoneMap.set(key, { inst, start: s, len: e - s, count: 2 });
+      }
+    }
+  }
+  const ids = new Map();
+  for (const [id, set] of peers) ids.set(id, set.size);
+  return { ids, zones: [...zoneMap.values()] };
+}
+
+/* ============================================================
+   DOM
+   ============================================================ */
+const workspace = $('#workspace');
+const instrumentDrawer = $('#instrumentDrawer');
+const labelsEl = $('#labels');
+const tracksEl = $('#tracks');
+const rulerEl  = $('#ruler');
+const scrollEl = $('#tracksScroll');
+const tracksArea = $('.tracks-area');
+const editorEl = $('#editor');
+const playhead = $('#playhead');
+const playBtn  = $('#playBtn');
+const stopBtn  = $('#stopBtn');
+const barsDisp = $('#barsDisplay');
+const uiModal  = $('#uiModal');
+
+/* ============================================================
+   界面设置偏好（localStorage）
+   ============================================================ */
+function loadUiPrefs(){
+  let prefs = null;
+  try{ prefs = JSON.parse(localStorage.getItem(UI_PREFS_KEY) || 'null'); }catch(_){ }
+  if (!prefs || typeof prefs !== 'object') return;
+  if (typeof prefs.previewNotes === 'boolean') state.previewNotes = prefs.previewNotes;
+  const op = Number(prefs.segmentOpacity);
+  if (isFinite(op)) state.segmentOpacity = clamp(Math.round(op), 20, 100);
+  const gp = Number(prefs.ghostNoteOpacity);
+  if (isFinite(gp)) state.ghostNoteOpacity = clamp(Math.round(gp), 5, 70);
+  if (OVERLAP_MODES.includes(prefs.overlapMode)) state.overlapMode = prefs.overlapMode;
+}
+function saveUiPrefs(){
+  try{
+    localStorage.setItem(UI_PREFS_KEY, JSON.stringify({
+      previewNotes: state.previewNotes,
+      segmentOpacity: state.segmentOpacity,
+      ghostNoteOpacity: state.ghostNoteOpacity,
+      overlapMode: state.overlapMode,
+    }));
+  }catch(_){ }
+}
+function syncUiControls(){
+  $('#previewToggle').checked = state.previewNotes;
+  $('#segOpacity').value = state.segmentOpacity;
+  $('#segOpacityVal').textContent = state.segmentOpacity + '%';
+  $('#ghostOpacity').value = state.ghostNoteOpacity;
+  $('#ghostOpacityVal').textContent = state.ghostNoteOpacity + '%';
+  $('#overlapMode').value = state.overlapMode;
+}
+function openUiModal(){ syncUiControls(); uiModal.hidden = false; }
+function closeUiModal(){ uiModal.hidden = true; }
+
+/* ============================================================
+   Toast
+   ============================================================ */
+let hintTimer = null;
+function flashHint(msg){
+  let el = document.getElementById('hint-toast');
+  if (!el){
+    el = document.createElement('div');
+    el.id = 'hint-toast';
+    el.style.cssText = 'position:fixed;bottom:22px;left:50%;transform:translateX(-50%);' +
+      'background:rgba(47,111,237,.95);color:#fff;padding:8px 22px;border-radius:20px;' +
+      'font-size:13px;z-index:999;pointer-events:none;transition:opacity .3s;opacity:0;';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+  el.style.opacity = '1';
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => { el.style.opacity = '0'; }, 1600);
+}
+
+/* ============================================================
+   自动小节
+   ============================================================ */
+function maxSegmentEnd(){
+  let m = 0;
+  for (const seg of state.segments){
+    const end = seg.start + seg.len;
+    if (isNum(end)) m = Math.max(m, end);
+  }
+  return m;
+}
+function updateBarsDisplay(){ barsDisp.textContent = state.bars + ' 小节'; }
+
+function expandBarsFor(endBeat){
+  if (!isNum(endBeat) || endBeat <= 0) return state.bars;
+  const bpb = state.beatsPerBar;
+  let bars = state.bars;
+  for (let i = 0; i < 30; i++){
+    const ratio = bars <= 10 ? EXPAND_LOW : EXPAND_HIGH;
+    const total = bars * bpb;
+    if (endBeat <= total * ratio) break;
+    const needForRatio = Math.ceil(endBeat / ratio / bpb);
+    const next = Math.max(bars + 1, needForRatio + PAD_BARS);
+    if (next <= bars) break;
+    bars = next;
+  }
+  return bars;
+}
+function shrinkBarsFor(endBeat){
+  const bpb = state.beatsPerBar;
+  let bars = Math.max(MIN_BARS, Math.ceil(endBeat / bpb) + PAD_BARS);
+  for (let i = 0; i < 30; i++){
+    const ratio = bars <= 10 ? EXPAND_LOW : EXPAND_HIGH;
+    if (endBeat <= bars * bpb * ratio) break;
+    bars++;
+  }
+  return Math.max(MIN_BARS, bars);
+}
+function computeTargetBars(){
+  const maxEnd = maxSegmentEnd();
+  if (maxEnd <= 0) return MIN_BARS;
+  const bpb = state.beatsPerBar;
+  let bars = Math.max(MIN_BARS, state.bars);
+  for (let i = 0; i < 30; i++){
+    const ratio   = bars <= 10 ? EXPAND_LOW : EXPAND_HIGH;
+    const total   = bars * bpb;
+    const expandAt = total * ratio;
+    const shrinkAt = expandAt * SHRINK_K;
+    let next = bars;
+    if (maxEnd > expandAt) next = expandBarsFor(maxEnd);
+    else if (maxEnd < shrinkAt) next = shrinkBarsFor(maxEnd);
+    next = Math.max(MIN_BARS, next);
+    if (next === bars) break;
+    bars = next;
+  }
+  return bars;
+}
+function ensureBarsForEnd(endBeat){
+  if (!isNum(endBeat)) return;
+  const need = expandBarsFor(endBeat);
+  if (need > state.bars){
+    state.bars = need;
+    updateTrackWidths();
+    updateBarsDisplay();
+  }
+}
+function autoBars(){
+  const target = computeTargetBars();
+  if (target !== state.bars){
+    state.bars = target;
+    updateTrackWidths();
+    updateBarsDisplay();
+  }
+}
+
+/* ============================================================
+   渲染
+   ============================================================ */
+function renderRuler(){
+  const w = totalBeats() * state.pxPerBeat;
+  rulerEl.style.width = w + 'px';
+  rulerEl.innerHTML = '';
+  for (let bar = 0; bar < state.bars; bar++){
+    const d = document.createElement('div');
+    d.className = 'bar-label';
+    d.style.left = (bar * state.beatsPerBar * state.pxPerBeat) + 'px';
+    d.textContent = bar + 1;
+    rulerEl.appendChild(d);
+  }
+}
+function trackBg(){
+  const barPx  = state.beatsPerBar * state.pxPerBeat;
+  const beatPx = state.pxPerBeat;
+  return `repeating-linear-gradient(90deg, rgba(255,255,255,.10) 0 1px, transparent 1px ${barPx}px),
+          repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px ${beatPx}px)`;
+}
+function renderTracks(){
+  const w = totalBeats() * state.pxPerBeat;
+  labelsEl.innerHTML = '';
+  tracksEl.innerHTML = '';
+  for (const track of state.tracks){
+    const inst = instrumentOf(track.id);
+    if (!inst) continue;
+    const lb = document.createElement('div');
+    lb.className = 'label';
+    lb.draggable = true;
+    lb.dataset.trackId = track.id;
+    lb.title = '拖拽调整乐器顺序';
+    lb.innerHTML = `
+      <span class="dot" style="background:${inst.color}"></span>
+      <span class="label-name">${inst.name}</span>
+      <button class="label-del" data-track-id="${track.id}" title="删除此乐器及其乐段"><i class="fa-solid fa-xmark"></i></button>`;
+    labelsEl.appendChild(lb);
+    const tr = document.createElement('div');
+    tr.className = 'track';
+    tr.dataset.inst = track.id;
+    tr.style.width = w + 'px';
+    tr.style.backgroundImage = trackBg();
+    tracksEl.appendChild(tr);
+  }
+  renderSegments();
+}
+function updateTrackWidths(){
+  const w = totalBeats() * state.pxPerBeat;
+  const bg = trackBg();
+  tracksEl.querySelectorAll('.track').forEach(tr => {
+    tr.style.width = w + 'px';
+    tr.style.backgroundImage = bg;
+  });
+  renderRuler();
+  updatePlayheadUI(clamp(playheadBeat, 0, totalBeats()));
+}
+function segmentLabel(seg){
+  const inst = instrumentOf(seg.inst);
+  if (!inst) return `乐段 #${seg.id} · ${seg.notes.length}音符`;
+  return `${inst.name.split(' ')[0]} #${seg.id} · ${seg.notes.length}音符`;
+}
+function applySegmentStyle(el, seg){
+  const inst = instrumentOf(seg.inst) || { color:'#8b93a7' };
+  const op   = segOpacityValue();
+  el.style.background = `linear-gradient(180deg, ${hexA(inst.color, op)}, ${hexA(inst.color, op * .66)})`;
+  el.style.borderColor = hexA(inst.color, Math.max(.55, op));
+  const body = el.querySelector('.seg-body');
+  if (body){
+    body.textContent = segmentLabel(seg);
+    body.style.color = op < .72 ? '#f4f7ff' : '#0b1020';
+    body.style.textShadow = op < .72
+      ? '0 1px 3px rgba(0,0,0,.9)' : '0 1px 0 rgba(255,255,255,.25)';
+  }
+}
+/* 把段内音符压缩成半透明黑色小条，作为段块上的缩略预览 */
+function previewHtml(seg, range){
+  if (!state.previewNotes || !seg.notes.length) return '';
+  const [lo, hi] = range;
+  const span = Math.max(1, hi - lo);
+  const innerH = 48;
+  const barH  = clamp((innerH - 4) / span * 1.4, 2, 5);
+  const segPx = seg.len * state.pxPerBeat;
+  const bars = seg.notes.map(n => {
+    const left = n.start * state.pxPerBeat;
+    if (left > segPx || left + n.len * state.pxPerBeat < 0) return '';
+    const w   = Math.max(2, n.len * state.pxPerBeat);
+    const top = (hi - clamp(n.pitch, lo, hi)) / span * (innerH - barH) + barH / 2;
+    return `<div class="preview-note" style="left:${left}px;top:${top}px;width:${w}px;height:${barH}px"></div>`;
+  }).join('');
+  return `<div class="seg-preview">${bars}</div>`;
+}
+function createSegmentEl(seg, overlapCount, range){
+  const el = document.createElement('div');
+  el.className = 'segment'
+    + (overlapCount ? ' overlap' : '')
+    + (state.selectedSegIds.has(seg.id) ? ' selected' : '')
+    + (state.editingSegId === seg.id ? ' editing' : '');
+  el.dataset.id = seg.id;
+  const start = isNum(seg.start) ? seg.start : 0;
+  const len   = isNum(seg.len) && seg.len > 0 ? seg.len : SNAP;
+  el.style.left  = (start * state.pxPerBeat) + 'px';
+  el.style.width = Math.max(6, len * state.pxPerBeat) + 'px';
+  el.innerHTML = `
+    <div class="handle l"></div>
+    <div class="handle r"></div>
+    ${previewHtml(seg, range)}
+    ${overlapCount ? `<div class="seg-overlap-badge">重叠 ${overlapCount} 段</div>` : ''}
+    <div class="seg-body">${segmentLabel(seg)}</div>`;
+  applySegmentStyle(el, seg);
+  return el;
+}
+function renderOverlapZones(zones){
+  tracksEl.querySelectorAll('.overlap-zone').forEach(e => e.remove());
+  if (state.overlapMode === 'off') return;
+  const modeClass = state.overlapMode === 'blend' ? ' mode-blend'
+    : state.overlapMode === 'hatch' ? ' mode-hatch' : '';
+  for (const z of zones){
+    const track = tracksEl.querySelector(`.track[data-inst="${z.inst}"]`);
+    if (!track) continue;
+    const el = document.createElement('div');
+    el.className = 'overlap-zone' + modeClass;
+    el.style.left = (z.start * state.pxPerBeat) + 'px';
+    el.style.width = Math.max(2, z.len * state.pxPerBeat) + 'px';
+    el.title = `${z.count} 个乐段重叠 · ${fmt(z.start)} ~ ${fmt(z.start + z.len)} 拍`;
+    track.appendChild(el);
+  }
+}
+function renderSegments(){
+  tracksEl.querySelectorAll('.segment, .overlap-zone').forEach(e => e.remove());
+  const overlap = findOverlaps();
+  const range   = previewPitchRange();
+  for (const seg of state.segments){
+    if (!isNum(seg.start)) seg.start = 0;
+    if (!isNum(seg.len) || seg.len <= 0) seg.len = SNAP;
+    const track = tracksEl.querySelector(`.track[data-inst="${seg.inst}"]`);
+    if (track) track.appendChild(createSegmentEl(seg, overlap.ids.get(seg.id) || 0, range));
+  }
+  renderOverlapZones(overlap.zones);
+}
+function updateSegmentClasses(){
+  tracksEl.querySelectorAll('.segment').forEach(el => {
+    const id = Number(el.dataset.id);
+    el.classList.toggle('selected', state.selectedSegIds.has(id));
+    el.classList.toggle('editing', id === state.editingSegId);
+  });
+}
+function layoutSegment(seg){
+  const el = tracksEl.querySelector(`.segment[data-id="${seg.id}"]`);
+  if (!el) return;
+  const start = isNum(seg.start) ? seg.start : 0;
+  const len   = isNum(seg.len) && seg.len > 0 ? seg.len : SNAP;
+  el.style.left  = (start * state.pxPerBeat) + 'px';
+  el.style.width = Math.max(6, len * state.pxPerBeat) + 'px';
+}
+function renderAll(){
+  renderRuler();
+  renderTracks();
+  renderEditor();
+  updateBarsDisplay();
+  updateUndoRedoUI();
+}
+
+/* ============================================================
+   选择管理
+   ============================================================ */
+function getEditingSeg(){
+  if (state.editingSegId == null) return null;
+  return state.segments.find(s => s.id === state.editingSegId) || null;
+}
+let hoverSelectionArea = null;
+
+function applySegmentSelection(ids, editingId){
+  state.selectedSegIds = new Set(ids);
+  state.editingSegId   = editingId;
+  state.selectedNoteIds.clear();
+  if (state.selectedSegIds.size > 0) state.focus = 'segment';
+  updateSegmentClasses();
+  renderEditor();
+}
+function applyNoteSelection(ids){
+  state.selectedNoteIds = new Set(ids);
+  if (state.selectedNoteIds.size > 0) state.focus = 'note';
+  const grid = editorEl.querySelector('#grid');
+  if (grid){
+    grid.querySelectorAll('.note').forEach(el => {
+      el.classList.toggle('selected', state.selectedNoteIds.has(Number(el.dataset.nid)));
+    });
+  }
+}
+/* Shift+单击：命中即切换该项的选中状态 */
+function toggleSegmentSelection(id){
+  if (state.selectedSegIds.has(id)) state.selectedSegIds.delete(id);
+  else state.selectedSegIds.add(id);
+  state.selectedNoteIds.clear();
+  state.editingSegId = state.selectedSegIds.size === 1 ? [...state.selectedSegIds][0] : null;
+  state.focus = state.selectedSegIds.size > 0 ? 'segment' : null;
+  updateSegmentClasses();
+  renderEditor();
+}
+function toggleNoteSelection(id){
+  if (state.selectedNoteIds.has(id)) state.selectedNoteIds.delete(id);
+  else state.selectedNoteIds.add(id);
+  applyNoteSelection(state.selectedNoteIds);
+  if (state.selectedNoteIds.size === 0) state.focus = 'segment';
+  refreshNoteSidebar();
+}
+function selectionAreaTarget(){
+  if (hoverSelectionArea === 'segment' || hoverSelectionArea === 'note') return hoverSelectionArea;
+  if (state.focus === 'note') return 'note';
+  if (state.focus === 'segment') return 'segment';
+  return null;
+}
+function selectAllByArea(){
+  const target = selectionAreaTarget();
+  if (target === 'segment'){
+    if (!state.segments.length){ flashHint('没有可选乐段'); return; }
+    applySegmentSelection(state.segments.map(s => s.id), null);
+    flashHint(`已选择 ${state.segments.length} 个乐段`);
+    return;
+  }
+  if (target === 'note'){
+    const seg = getEditingSeg();
+    if (!seg || !seg.notes.length){ flashHint('当前乐段没有可选音符'); return; }
+    applyNoteSelection(seg.notes.map(n => n.id));
+    refreshNoteSidebar();
+    flashHint(`已选择 ${seg.notes.length} 个音符`);
+    return;
+  }
+  flashHint('请先将鼠标移到乐段区或音符区');
+}
+
+tracksEl.addEventListener('pointerenter', () => { hoverSelectionArea = 'segment'; });
+tracksEl.addEventListener('pointerleave', () => {
+  if (hoverSelectionArea === 'segment') hoverSelectionArea = null;
+});
+editorEl.addEventListener('pointerover', e => {
+  hoverSelectionArea = e.target.closest('.grid') ? 'note' : 'editor';
+});
+editorEl.addEventListener('pointerleave', () => {
+  if (hoverSelectionArea === 'note' || hoverSelectionArea === 'editor') hoverSelectionArea = null;
+});
+
+/* ============================================================
+   快捷键
+   ============================================================ */
+window.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && closeMenus()){
+    e.preventDefault();
+    return;
+  }
+  if (!uiModal.hidden){
+    if (e.key === 'Escape'){ e.preventDefault(); closeUiModal(); }
+    return;
+  }
+  if (e.key === 'Escape' && workspace.classList.contains('drawer-open')){
+    e.preventDefault(); toggleInstrumentDrawer(false); return;
+  }
+  const tag = (e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  const ctrl = e.ctrlKey || e.metaKey;
+  const key = (e.key || '').toLowerCase();
+
+  if (ctrl && key === 'a'){ e.preventDefault(); selectAllByArea(); return; }
+  if (ctrl && key === 'z'){ e.preventDefault(); undo(); return; }
+  if (ctrl && key === 'y'){ e.preventDefault(); redo(); return; }
+  if (ctrl && key === 'c'){ e.preventDefault(); copySelected(); return; }
+  if (ctrl && key === 'x'){ e.preventDefault(); cutSelected(); return; }
+  if (ctrl && key === 'v'){ e.preventDefault(); pasteClip(); return; }
+
+  if (e.key === 'Delete' || e.key === 'Backspace'){
+    e.preventDefault();
+    deleteSelected();
+    return;
+  }
+});
+
+function deleteSelected(){
+  if (state.focus === 'note' && state.selectedNoteIds.size > 0){ deleteSelectedNotes(); return; }
+  if (state.selectedSegIds.size > 0){ deleteSelectedSegments(); return; }
+  if (state.selectedNoteIds.size > 0){ deleteSelectedNotes(); return; }
+  flashHint('没有可删除的内容');
+}
+function deleteSelectedNotes(){
+  const seg = getEditingSeg();
+  if (!seg) return;
+  const ids = new Set(state.selectedNoteIds);
+  pushHistory();
+  seg.notes = seg.notes.filter(n => !ids.has(n.id));
+  state.selectedNoteIds.clear();
+  state.focus = 'segment';
+  renderSegments();
+  renderEditor();
+  updateUndoRedoUI();
+  flashHint(`已删除 ${ids.size} 个音符`);
+}
+function deleteSelectedSegments(){
+  const ids = new Set(state.selectedSegIds);
+  pushHistory();
+  state.segments = state.segments.filter(s => !ids.has(s.id));
+  if (ids.has(state.editingSegId)) state.editingSegId = null;
+  state.selectedSegIds.clear();
+  state.selectedNoteIds.clear();
+  state.focus = null;
+  autoBars();
+  renderSegments();
+  renderEditor();
+  updateBarsDisplay();
+  updateUndoRedoUI();
+  flashHint(`已删除 ${ids.size} 个乐段`);
+}
+
+function copySelected(){
+  if (state.focus === 'note' && state.selectedNoteIds.size > 0){ copySelectedNotes(); return; }
+  if (state.selectedSegIds.size > 0){ copySelectedSegments(); return; }
+  if (state.selectedNoteIds.size > 0){ copySelectedNotes(); return; }
+  flashHint('没有可复制的内容');
+}
+function copySelectedSegments(){
+  const segs = [...state.selectedSegIds]
+    .map(id => state.segments.find(s => s.id === id))
+    .filter(Boolean);
+  if (!segs.length) return;
+  clip = {
+    type: 'segment',
+    data: segs.map(s => ({
+      inst: s.inst, start: s.start, len: s.len,
+      notes: s.notes.map(n => ({
+        start: n.start, len: n.len, pitch: n.pitch, volume: volOf(n),
+      })),
+    })),
+  };
+  clip.baseStart = Math.min(...clip.data.map(s => s.start));
+  flashHint(`已复制 ${segs.length} 个乐段`);
+}
+function copySelectedNotes(){
+  const seg = getEditingSeg();
+  if (!seg){ flashHint('请先选中一个乐段'); return; }
+  const notes = [...state.selectedNoteIds]
+    .map(id => seg.notes.find(n => n.id === id))
+    .filter(Boolean);
+  if (!notes.length) return;
+  clip = {
+    type: 'note',
+    data: notes.map(n => ({
+      start: n.start, len: n.len, pitch: n.pitch, volume: volOf(n),
+    })),
+  };
+  clip.baseStart = Math.min(...clip.data.map(n => n.start));
+  flashHint(`已复制 ${notes.length} 个音符`);
+}
+
+function cutSelected(){
+  const cutNotes = (state.focus === 'note' && state.selectedNoteIds.size > 0)
+    || (state.selectedSegIds.size === 0 && state.selectedNoteIds.size > 0);
+  const count = cutNotes ? state.selectedNoteIds.size : state.selectedSegIds.size;
+  if (!count){ flashHint('没有可剪切的内容'); return; }
+  copySelected();
+  deleteSelected();
+  flashHint(`已剪切 ${count} 个${cutNotes ? '音符' : '乐段'}`);
+}
+
+function pasteClip(){
+  if (!clip){ flashHint('剪贴板为空'); return; }
+
+  if (clip.type === 'segment'){
+    pushHistory();
+    const offset = playheadBeat - clip.baseStart;
+    const newIds = new Set();
+    for (const s of clip.data){
+      const newStart = Math.max(0, s.start + offset);
+      const newSeg = {
+        id: state.seq++,
+        inst: s.inst,
+        start: newStart,
+        len: s.len,
+        notes: s.notes.map(n => ({
+          id: state.seq++, start: n.start, len: n.len, pitch: n.pitch, volume: n.volume,
+        })),
+      };
+      state.segments.push(newSeg);
+      newIds.add(newSeg.id);
+    }
+    applySegmentSelection(newIds, newIds.size === 1 ? [...newIds][0] : null);
+    autoBars();
+    renderSegments();
+    renderEditor();
+    updateBarsDisplay();
+    updateEditorPlayheadUI();
+    updateUndoRedoUI();
+    flashHint(`已粘贴 ${newIds.size} 个乐段`);
+    return;
+  }
+
+  const seg = getEditingSeg();
+  if (!seg){ flashHint('请先选中一个乐段，再粘贴音符'); return; }
+
+  const phInSeg = playheadBeat - seg.start;
+  if (phInSeg < 0 || phInSeg > seg.len){
+    flashHint('进度线不在当前乐段内，无法粘贴音符');
+    return;
+  }
+  const offset = phInSeg - clip.baseStart;
+  const newNotes = [];
+  for (const n of clip.data){
+    const ns = n.start + offset;
+    let finalStart, finalLen;
+    if (ns < 0){
+      const overflow = -ns;
+      if (overflow >= n.len - 0.001) continue;
+      finalStart = 0;
+      finalLen = n.len - overflow;
+    } else if (ns + n.len > seg.len){
+      const maxLen = seg.len - ns;
+      if (maxLen <= STEP - 0.001) continue;
+      finalStart = ns;
+      finalLen = Math.min(n.len, maxLen);
+    } else {
+      finalStart = ns;
+      finalLen = n.len;
+    }
+    newNotes.push({
+      id: state.seq++, start: finalStart, len: finalLen, pitch: n.pitch,
+      volume: n.volume == null ? DEFAULT_VOLUME : n.volume,
+    });
+  }
+  if (!newNotes.length){ flashHint('粘贴区域超出范围'); return; }
+
+  pushHistory();
+  seg.notes.push(...newNotes);
+  state.selectedNoteIds = new Set(newNotes.map(n => n.id));
+  state.focus = 'note';
+  renderSegments();
+  renderEditor();
+  updateUndoRedoUI();
+  flashHint(`已粘贴 ${newNotes.length} 个音符（已选中）`);
+}
+
+/* ============================================================
+   框选辅助
+   ============================================================ */
+function createBoxEl(){
+  document.querySelectorAll('.select-box').forEach(e => e.remove());
+  const el = document.createElement('div');
+  el.className = 'select-box';
+  el.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;border:1px solid #5b9dff;' +
+    'background:rgba(91,157,255,.15);pointer-events:none;z-index:20;visibility:hidden;';
+  document.body.appendChild(el);
+  return el;
+}
+function showBoxEl(el, l, t, w, h, clipLeft){
+  if (isNum(clipLeft) && l < clipLeft && l + w > clipLeft){
+    const right = l + w;
+    l = clipLeft - 1;
+    w = Math.max(0, right - l);
+  }
+  el.style.left = l + 'px';
+  el.style.top = t + 'px';
+  el.style.width = w + 'px';
+  el.style.height = h + 'px';
+  el.style.visibility = 'visible';
+}
+
+/* 拖拽到视口左右边缘时持续横向滚动，并回调当前拖拽的刷新逻辑 */
+const EDGE_SCROLL_ZONE = 28;
+let edgeAutoScroll = null;
+function startEdgeAutoScroll(getViewport, applyMove, e){
+  stopEdgeAutoScroll();
+  edgeAutoScroll = {
+    getViewport, applyMove,
+    x: e ? e.clientX : 0,
+    y: e ? e.clientY : 0,
+    raf: 0,
+  };
+  const loop = () => {
+    const s = edgeAutoScroll;
+    if (!s) return;
+    const vp = s.getViewport();
+    if (vp){
+      const r = vp.getBoundingClientRect();
+      let dir = 0, ratio = 0;
+      if (s.x < r.left + EDGE_SCROLL_ZONE){
+        dir = -1;
+        ratio = clamp((r.left + EDGE_SCROLL_ZONE - s.x) / EDGE_SCROLL_ZONE, 0, 1);
+      }else if (s.x > r.right - EDGE_SCROLL_ZONE){
+        dir = 1;
+        ratio = clamp((s.x - (r.right - EDGE_SCROLL_ZONE)) / EDGE_SCROLL_ZONE, 0, 1);
+      }
+      if (dir){
+        const before = vp.scrollLeft;
+        const max = Math.max(0, vp.scrollWidth - vp.clientWidth);
+        const next = clamp(before + dir * (3 + ratio * 22), 0, max);
+        if (Math.abs(next - before) > .01){
+          vp.scrollLeft = next;
+          if (s.applyMove) s.applyMove({ clientX: s.x, clientY: s.y });
+        }
+      }
+    }
+    s.raf = requestAnimationFrame(loop);
+  };
+  edgeAutoScroll.raf = requestAnimationFrame(loop);
+}
+function updateEdgeAutoScroll(e){
+  if (!edgeAutoScroll) return;
+  edgeAutoScroll.x = e.clientX;
+  edgeAutoScroll.y = e.clientY;
+}
+function stopEdgeAutoScroll(){
+  if (!edgeAutoScroll) return;
+  if (edgeAutoScroll.raf) cancelAnimationFrame(edgeAutoScroll.raf);
+  edgeAutoScroll = null;
+}
+
+/* ============================================================
+   轨道区交互
+   ============================================================ */
+let drag = null;
+
+function instAtClientY(y){
+  for (const track of state.tracks){
+    const tr = tracksEl.querySelector(`.track[data-inst="${track.id}"]`);
+    if (!tr) continue;
+    const r = tr.getBoundingClientRect();
+    if (y >= r.top && y <= r.bottom) return track.id;
+  }
+  return null;
+}
+function moveSegmentToInstrument(seg, el, targetInst){
+  if (!targetInst || targetInst === seg.inst) return;
+  const track = tracksEl.querySelector(`.track[data-inst="${targetInst}"]`);
+  if (!track) return;
+  seg.inst = targetInst;
+  track.appendChild(el);
+  applySegmentStyle(el, seg);
+}
+
+tracksEl.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const track = e.target.closest('.track');
+  if (!track) return;
+
+  const rect   = track.getBoundingClientRect();
+  const beatAt = x => (x - rect.left) / state.pxPerBeat;
+  const segEl  = e.target.closest('.segment');
+
+  if (segEl){
+    const seg = state.segments.find(s => s.id === Number(segEl.dataset.id));
+    if (!seg) return;
+    if (e.shiftKey){ toggleSegmentSelection(seg.id); e.preventDefault(); return; }
+    const r = segEl.getBoundingClientRect();
+    let mode = 'move';
+    if (e.clientX - r.left  < 10) mode = 'l';
+    else if (r.right - e.clientX < 10) mode = 'r';
+
+    state.selectedSegIds = new Set([seg.id]);
+    state.editingSegId = seg.id;
+    state.selectedNoteIds.clear();
+    state.focus = 'segment';
+    if (state.selectedSegIds.size === 1){
+      state.editingSegId = [...state.selectedSegIds][0];
+      state.selectedNoteIds.clear();
+    } else {
+      state.editingSegId = null;
+      state.selectedNoteIds.clear();
+    }
+    state.focus = 'segment';
+    updateSegmentClasses();
+    renderEditor();
+
+    const multi = mode === 'move' && state.selectedSegIds.size > 1;
+    const targets = multi
+      ? [...state.selectedSegIds].map(id => state.segments.find(s => s.id === id)).filter(Boolean)
+      : [seg];
+    const origStarts = targets.map(s => ({ s, start: s.start }));
+    const minStart = Math.min(...origStarts.map(o => o.start));
+    const el = tracksEl.querySelector(`.segment[data-id="${seg.id}"]`);
+    if (el) el.style.zIndex = 10;
+
+    drag = {
+      type: 'segment', mode, seg, el,
+      targets: origStarts, minStart,
+      origLen: seg.len,
+      startX: e.clientX, startY: e.clientY,
+      dirty: false,
+    };
+    bindSegDrag();
+    e.preventDefault();
+    return;
+  }
+
+  if (state.tool === 'draw'){
+    const anchor = clamp(snapBeat(beatAt(e.clientX)), 0, totalBeats());
+    pushHistory();
+    const seg = { id: state.seq++, inst: track.dataset.inst, start: anchor, len: 1, notes: [] };
+    state.segments.push(seg);
+    state.selectedSegIds = new Set([seg.id]);
+    state.editingSegId = seg.id;
+    state.selectedNoteIds.clear();
+    state.focus = 'segment';
+    renderSegments();
+    renderEditor();
+    updateUndoRedoUI();
+
+    const el = tracksEl.querySelector(`.segment[data-id="${seg.id}"]`);
+    if (el) el.style.zIndex = 10;
+    drag = {
+      type: 'segment', mode: 'create', seg, el,
+      targets: [{ s: seg, start: anchor }], minStart: anchor, origLen: 1,
+      startX: e.clientX, startY: e.clientY,
+      dirty: false,
+    };
+    bindSegDrag();
+    e.preventDefault();
+    return;
+  }
+
+  startTrackBoxSelect(e);
+});
+
+function bindSegDrag(){
+  window.addEventListener('pointermove', onSegDragMove);
+  window.addEventListener('pointerup', onSegDragUp);
+}
+
+function onSegDragMove(e){
+  if (!drag || drag.type !== 'segment') return;
+  const { mode, targets, minStart, seg, el } = drag;
+  updateEdgeAutoScroll(e);
+
+  if (!drag.dirty){
+    beginInteraction();
+    drag.dirty = true;
+    drag.startScrollLeft = tracksArea.scrollLeft;
+    startEdgeAutoScroll(() => tracksArea, onSegDragMove, e);
+  }
+  const scrollDelta = tracksArea.scrollLeft - (drag.startScrollLeft || 0);
+  const dBeat = (e.clientX - drag.startX + scrollDelta) / state.pxPerBeat;
+
+  if (mode === 'move' && targets.length === 1 && el){
+    const targetInst = instAtClientY(e.clientY);
+    if (targetInst) moveSegmentToInstrument(seg, el, targetInst);
+  }
+
+  if (mode === 'move'){
+    let d = snapBeat(dBeat);
+    if (minStart + d < 0) d = -minStart;
+    for (const o of targets) o.s.start = o.start + d;
+  } else if (mode === 'l'){
+    const o = targets[0];
+    const origEnd = o.start + drag.origLen;
+    const ns = clamp(snapBeat(o.start + dBeat), 0, origEnd - SNAP);
+    o.s.start = ns;
+    o.s.len   = origEnd - ns;
+  } else if (mode === 'r'){
+    const o = targets[0];
+    o.s.len = Math.max(SNAP, snapBeat(drag.origLen + dBeat));
+  } else if (mode === 'create'){
+    const anchor = drag.targets[0].start;
+    const cur = Math.max(0, snapBeat(anchor + dBeat));
+    const s = Math.min(anchor, cur);
+    const t = Math.max(anchor, cur);
+    seg.start = s;
+    seg.len   = Math.max(SNAP, t - s);
+  }
+
+  for (const o of targets) layoutSegment(o.s);
+
+  let maxEnd = 0;
+  for (const o of targets) maxEnd = Math.max(maxEnd, o.s.start + o.s.len);
+  ensureBarsForEnd(maxEnd);
+}
+
+function onSegDragUp(){
+  window.removeEventListener('pointermove', onSegDragMove);
+  window.removeEventListener('pointerup', onSegDragUp);
+  stopEdgeAutoScroll();
+  if (drag && drag.type === 'segment'){
+    const seg = drag.seg;
+    if (drag.mode === 'create' && seg.len <= SNAP) seg.len = 1;
+    if (!isNum(seg.start)) seg.start = 0;
+    if (!isNum(seg.len) || seg.len <= 0) seg.len = SNAP;
+    if (drag.el) drag.el.style.zIndex = '';
+    if (drag.dirty) commitInteraction();
+  }
+  drag = null;
+  autoBars();
+  renderSegments();
+  renderEditor();
+  updateBarsDisplay();
+  updateUndoRedoUI();
+}
+
+function startTrackBoxSelect(e){
+  const startX = e.clientX, startY = e.clientY;
+  const rect = scrollEl.getBoundingClientRect();
+  const startBeat = snapBeat(clamp((startX - rect.left) / state.pxPerBeat, 0, totalBeats()));
+  const viewport = tracksArea;
+  const startScrollLeft = viewport ? viewport.scrollLeft : 0;
+
+  let moved = false;
+  let boxEl = null;
+  let finished = false;
+  let lastIds = new Set();
+
+  const onMove = ev => {
+    updateEdgeAutoScroll(ev);
+    const rawDx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!moved && Math.abs(rawDx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+    if (!moved){
+      moved = true;
+      boxEl = createBoxEl();
+      startEdgeAutoScroll(() => tracksArea, onMove, ev);
+    }
+
+    const scrollDelta = viewport ? viewport.scrollLeft - startScrollLeft : 0;
+    const anchorX = startX - scrollDelta;
+    const l = Math.min(anchorX, ev.clientX);
+    const t = Math.min(startY, ev.clientY);
+    const w = Math.abs(ev.clientX - anchorX), h = Math.abs(dy);
+    const labelsCol = labelsEl.parentElement;
+    showBoxEl(boxEl, l, t, w, h, labelsCol ? labelsCol.getBoundingClientRect().right : null);
+
+    lastIds = new Set();
+    tracksEl.querySelectorAll('.segment').forEach(el => {
+      const r = el.getBoundingClientRect();
+      const sel = r.right > l && r.left < l + w && r.bottom > t && r.top < t + h;
+      el.classList.toggle('selected', sel);
+      el.classList.remove('editing');
+      if (sel) lastIds.add(Number(el.dataset.id));
+    });
+  };
+
+  const onUp = () => {
+    if (finished) return;
+    finished = true;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    stopEdgeAutoScroll();
+    if (boxEl) boxEl.remove();
+
+    if (!moved){
+      state.selectedSegIds.clear();
+      state.editingSegId = null;
+      state.selectedNoteIds.clear();
+      state.focus = null;
+      updateSegmentClasses();
+      renderEditor();
+      seekAndResume(startBeat);
+    } else {
+      state.selectedSegIds = lastIds;
+      state.editingSegId = lastIds.size === 1 ? [...lastIds][0] : null;
+      state.selectedNoteIds.clear();
+      if (lastIds.size > 0) state.focus = 'segment';
+      updateSegmentClasses();
+      renderEditor();
+      if (lastIds.size > 0) flashHint(`已选中 ${lastIds.size} 个乐段`);
+    }
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+}
+
+/* ============================================================
+   曲调编辑器
+   ============================================================ */
+function keysHtml(){
+  let h = '';
+  for (let p = HIGH_PITCH; p >= LOW_PITCH; p--){
+    const black = [1,3,6,8,10].includes(p % 12);
+    const name  = NOTE_NAMES[p % 12] + (Math.floor(p / 12) - 1);
+    h += `<div class="key${black ? ' black' : ''}">${name}</div>`;
+  }
+  return h;
+}
+function noteHandlesHtml(){
+  return '<div class="note-handle l"></div><div class="note-handle r"></div>';
+}
+function noteStyle(el, note, color){
+  el.style.left   = (note.start * ED_PX_BEAT) + 'px';
+  el.style.top    = ((HIGH_PITCH - note.pitch) * ROW_H + 1) + 'px';
+  el.style.width  = Math.max(4, note.len * ED_PX_BEAT - 2) + 'px';
+  el.style.height = (ROW_H - 2) + 'px';
+  el.style.background = color;
+  el.style.opacity = opacityOf(volOf(note));
+}
+
+function ghostStripe(color){
+  const a = clamp(state.ghostNoteOpacity, 5, 70) / 100;
+  return `repeating-linear-gradient(45deg, ${hexA(color, a)} 0 3px, ${hexA(color, a * .18)} 3px 7px)`;
+}
+function refreshGhostNotes(){
+  editorEl.querySelectorAll('.ghost-note').forEach(el => {
+    el.style.backgroundImage = ghostStripe(el.dataset.color || '#8b93a7');
+  });
+}
+function refreshGhostLayout(seg){
+  const grid = editorEl.querySelector('#grid');
+  if (!grid || !seg) return;
+  grid.querySelectorAll('.ghost-note').forEach(el => el.remove());
+  grid.insertAdjacentHTML('afterbegin', ghostNotesHtml(seg));
+}
+/* 减去当前段中同音高真实音符占据的区间，只保留阴影未被覆盖的部分 */
+function uncoveredGhostPieces(start, end, pitch, seg){
+  const blockers = [];
+  for (const n of (seg.notes || [])){
+    if (!isNum(n.start) || !isNum(n.len) || n.pitch !== pitch) continue;
+    const s = n.start;
+    const e = n.start + n.len;
+    if (e <= s || e <= start || s >= end) continue;
+    blockers.push([Math.max(s, start), Math.min(e, end)]);
+  }
+  if (!blockers.length) return [[start, end]];
+  blockers.sort((a, b) => a[0] - b[0]);
+  const pieces = [];
+  let cursor = start;
+  for (const [s, e] of blockers){
+    if (s > cursor) pieces.push([cursor, s]);
+    if (e > cursor) cursor = e;
+  }
+  if (cursor < end) pieces.push([cursor, end]);
+  return pieces;
+}
+/* 当前段 timeframe 内、来自其他段的音符：仅作音高对齐参考，不参与选择/拖拽 */
+function ghostNotesHtml(seg){
+  if (!seg || !isNum(seg.start) || !isNum(seg.len)) return '';
+  const segStart = seg.start;
+  const segEnd   = seg.start + seg.len;
+  const html = [];
+  for (const other of state.segments){
+    if (other.id === seg.id || !isNum(other.start) || !isNum(other.len)) continue;
+    const oi = instrumentOf(other.inst);
+    const color = oi ? oi.color : '#8b93a7';
+    for (const n of other.notes){
+      if (!isNum(n.start) || !isNum(n.len) || !isNum(n.pitch)) continue;
+      if (n.pitch < LOW_PITCH || n.pitch > HIGH_PITCH) continue;
+      const absStart = other.start + n.start;
+      const absEnd   = absStart + n.len;
+      if (absEnd <= segStart || absStart >= segEnd) continue;
+      const from = Math.max(absStart, segStart);
+      const to   = Math.min(absEnd, segEnd);
+      const gs   = from - segStart;
+      const ge   = to - segStart;
+      const top  = (HIGH_PITCH - n.pitch) * ROW_H + 1;
+      for (const [ps, pe] of uncoveredGhostPieces(gs, ge, n.pitch, seg)){
+        const left  = ps * ED_PX_BEAT;
+        const width = Math.max(1, (pe - ps) * ED_PX_BEAT - 2);
+        html.push(`<div class="ghost-note" data-color="${color}" style="left:${left}px;top:${top}px;width:${width}px;height:${ROW_H-2}px;background-image:${ghostStripe(color)}"></div>`);
+      }
+    }
+  }
+  return html.join('');
+}
+
+function updateNoteOpacity(noteId, volume){
+  const grid = editorEl.querySelector('#grid');
+  if (!grid) return;
+  const el = grid.querySelector(`.note[data-nid="${noteId}"]`);
+  if (!el) return;
+  el.style.opacity = opacityOf(volume);
+}
+
+function sidebarHtml(){
+  const seg = getEditingSeg();
+  if (!seg) return '';
+  const notes = [...state.selectedNoteIds]
+    .map(id => seg.notes.find(n => n.id === id))
+    .filter(Boolean);
+  if (!notes.length) return '';
+
+  const single = notes.length === 1;
+  if (single){
+    const v = volOf(notes[0]);
+    return `
+      <div class="note-sidebar" id="noteSidebar">
+        <div class="sb-title">音量</div>
+        <div class="sb-hint">0 ~ 100</div>
+        <input type="range" id="volSlider" class="sb-slider"
+          min="0" max="100" step="1" value="${v}">
+        <input type="text" id="volInput" class="sb-input"
+          inputmode="numeric" value="${v}">
+      </div>`;
+  }
+  return `
+    <div class="note-sidebar" id="noteSidebar">
+      <div class="sb-title">音量</div>
+      <div class="sb-hint">增减量<br>输入 +10 / -10</div>
+      <input type="range" id="volSlider" class="sb-slider"
+        min="-100" max="100" step="1" value="0">
+      <input type="text" id="volInput" class="sb-input"
+        inputmode="numeric" value="+0">
+      <div class="sb-sub">${notes.length} 个音符</div>
+    </div>`;
+}
+
+function bindNoteSidebar(){
+  const slider = editorEl.querySelector('#volSlider');
+  const input  = editorEl.querySelector('#volInput');
+  if (!slider || !input) return;
+  const seg = getEditingSeg();
+  if (!seg) return;
+  const notes = [...state.selectedNoteIds]
+    .map(id => seg.notes.find(n => n.id === id))
+    .filter(Boolean);
+  if (!notes.length) return;
+
+  if (notes.length === 1){
+    const note = notes[0];
+    let startVol = volOf(note);
+
+    slider.addEventListener('input', () => {
+      if (pendingSnapshot === null){
+        startVol = volOf(note);
+        beginInteraction();
+      }
+      const v = clamp(parseInt(slider.value, 10) || 0, 0, 100);
+      note.volume = v;
+      input.value = v;
+      updateNoteOpacity(note.id, v);
+    });
+
+    slider.addEventListener('change', () => {
+      if (pendingSnapshot === null) return;
+      const now = volOf(note);
+      if (now === startVol){
+        pendingSnapshot = null;
+      } else {
+        commitInteraction();
+        updateUndoRedoUI();
+      }
+    });
+
+    input.addEventListener('change', () => {
+      const v = clamp(parseInt(input.value, 10) || 0, 0, 100);
+      const old = volOf(note);
+      if (v === old){ input.value = old; return; }
+      beginInteraction();
+      note.volume = v;
+      slider.value = v;
+      input.value = v;
+      updateNoteOpacity(note.id, v);
+      commitInteraction();
+      updateUndoRedoUI();
+    });
+
+    input.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter'){ ev.preventDefault(); input.blur(); }
+    });
+    return;
+  }
+
+  let bases = [];
+
+  slider.addEventListener('input', () => {
+    if (pendingSnapshot === null){
+      bases = notes.map(n => ({ n, base: volOf(n) }));
+      beginInteraction();
+    }
+    const delta = parseInt(slider.value, 10) || 0;
+    for (const { n, base } of bases){
+      n.volume = clamp(base + delta, 0, 100);
+      updateNoteOpacity(n.id, n.volume);
+    }
+    input.value = delta > 0 ? '+' + delta : String(delta);
+  });
+
+  slider.addEventListener('change', () => {
+    if (pendingSnapshot === null) return;
+    let changed = false;
+    for (const { n, base } of bases){
+      if (volOf(n) !== base){ changed = true; break; }
+    }
+    slider.value = 0;
+    input.value = '+0';
+    if (changed){
+      commitInteraction();
+      updateUndoRedoUI();
+    } else {
+      pendingSnapshot = null;
+    }
+  });
+
+  input.addEventListener('change', () => {
+    const raw = input.value.trim();
+    let delta = parseInt(raw, 10);
+    if (!isFinite(delta)) delta = 0;
+    if (delta === 0){ input.value = '+0'; return; }
+
+    let changed = false;
+    beginInteraction();
+    for (const n of notes){
+      const old = volOf(n);
+      const nv = clamp(old + delta, 0, 100);
+      if (nv !== old){
+        n.volume = nv;
+        updateNoteOpacity(n.id, nv);
+        changed = true;
+      }
+    }
+    if (changed){
+      commitInteraction();
+      updateUndoRedoUI();
+    } else {
+      pendingSnapshot = null;
+    }
+    slider.value = 0;
+    input.value = '+0';
+  });
+
+  input.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter'){ ev.preventDefault(); input.blur(); }
+  });
+}
+
+function refreshNoteSidebar(){
+  const seg = getEditingSeg();
+  const edBody = editorEl.querySelector('.ed-body');
+  if (!seg || !edBody) return;
+  const oldSidebar = edBody.querySelector('#noteSidebar');
+  const html = sidebarHtml();
+  if (!html){
+    if (oldSidebar) oldSidebar.remove();
+    return;
+  }
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  const newSidebar = tmp.firstElementChild;
+  if (!newSidebar) return;
+  if (oldSidebar){
+    oldSidebar.replaceWith(newSidebar);
+  } else {
+    edBody.appendChild(newSidebar);
+  }
+  bindNoteSidebar();
+}
+
+function renderEditor(){
+  const seg = getEditingSeg();
+  const oldRoll = editorEl.querySelector('.roll');
+  const oldTop  = oldRoll ? oldRoll.scrollTop  : 0;
+  const oldLeft = oldRoll ? oldRoll.scrollLeft : 0;
+  const prevSegId = editorEl.dataset.segId ? Number(editorEl.dataset.segId) : null;
+
+  if (!seg){
+    if (state.selectedSegIds.size > 1){
+      editorEl.innerHTML = `
+        <div class="ed-empty">
+          <div class="ed-empty-icon"><i class="fa-solid fa-folder-open"></i></div>
+          <div>已选中 ${state.selectedSegIds.size} 个乐段</div>
+          <div class="hint" style="display: none">
+            拖拽可整体平移 · <kbd>Ctrl+C</kbd> 复制 · <kbd>Delete</kbd> 删除<br>
+            单击单个乐段可进入曲调编辑
+          </div>
+        </div>`;
+    } else {
+      editorEl.innerHTML = `
+        <div class="ed-empty">
+          <div class="ed-empty-icon"><i class="fa-solid fa-scroll"></i></div>
+          <div>选择上方任意一个乐段开始编辑曲调</div>
+          <div class="hint" style="display: none">
+            <kbd>Delete</kbd> 删除 · <kbd>Ctrl+C</kbd> 复制 · <kbd>Ctrl+V</kbd> 粘贴<br>
+            <kbd>Ctrl+Z</kbd> 撤销 · <kbd>Ctrl+Y</kbd> 重做
+          </div>
+        </div>`;
+    }
+    editorEl.dataset.segId = '';
+    return;
+  }
+
+  const inst  = instrumentOf(seg.inst) || { color:'#8b93a7', name:'未知乐器' };
+  const rows  = HIGH_PITCH - LOW_PITCH + 1;
+  const gridW = Math.max(seg.len * ED_PX_BEAT, 48);
+  const gridH = rows * ROW_H;
+
+  const ghostsHtml = ghostNotesHtml(seg);
+  const notesHtml = seg.notes.map(n => {
+    const left  = n.start * ED_PX_BEAT;
+    const width = Math.max(4, n.len * ED_PX_BEAT - 2);
+    const top   = (HIGH_PITCH - n.pitch) * ROW_H + 1;
+    const sel   = state.selectedNoteIds.has(n.id) ? ' selected' : '';
+    const op    = opacityOf(volOf(n));
+    return `<div class="note${sel}" data-nid="${n.id}"
+      style="left:${left}px;top:${top}px;width:${width}px;height:${ROW_H-2}px;background:${inst.color};opacity:${op}">${noteHandlesHtml()}</div>`;
+  }).join('');
+
+  editorEl.innerHTML = `
+    <div class="ed-head">
+      <span class="ed-dot" style="background:${inst.color}"></span>
+      <strong>${inst.name}<span style="display: none"> · 乐段 #${seg.id}</span></strong>
+      <span class="ed-meta">起始 ${fmt(seg.start)} 拍 · 长度 ${fmt(seg.len)} 拍 · ${seg.notes.length} 个音符</span>
+      <span style="flex:1"></span>
+      <button class="mini" data-act="importMidi" title="从 MIDI 文件导入音符到当前乐段"><i class="fa-solid fa-file-arrow-up"></i>导入 MIDI</button>
+      <button class="mini" data-act="exportMidi" title="将当前乐段导出为 MIDI 文件"><i class="fa-solid fa-file-arrow-down"></i>导出 MIDI</button>
+      <input id="midiImportInput" type="file" accept=".mid,.midi,audio/midi" hidden>
+      <button class="mini" data-act="clearNotes">清空音符</button>
+      <button class="mini danger" data-act="delSeg">删除此乐段</button>
+    </div>
+    <div class="ed-body">
+      <div class="roll">
+        <div class="roll-inner" style="height:${gridH}px">
+          <div class="keys">${keysHtml()}</div>
+          <div class="grid" id="grid" style="width:${gridW}px;height:${gridH}px"></div>
+        </div>
+      </div>
+      ${sidebarHtml()}
+    </div>`;
+
+  const grid = editorEl.querySelector('#grid');
+  grid.style.backgroundImage = `
+    repeating-linear-gradient(90deg, rgba(255,255,255,.13) 0 1px, transparent 1px ${ED_PX_BEAT}px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.045) 0 1px, transparent 1px ${STEP_W}px),
+    repeating-linear-gradient(180deg, rgba(255,255,255,.045) 0 ${ROW_H}px, transparent ${ROW_H}px ${ROW_H*2}px)`;
+
+  grid.innerHTML = ghostsHtml + notesHtml;
+
+  const newRoll = editorEl.querySelector('.roll');
+  if (newRoll){
+    if (prevSegId === seg.id){
+      newRoll.scrollTop  = oldTop;
+      newRoll.scrollLeft = oldLeft;
+    } else {
+      newRoll.scrollTop  = Math.max(0, (HIGH_PITCH - 60) * ROW_H - 100);
+      newRoll.scrollLeft = 0;
+    }
+  }
+  editorEl.dataset.segId = seg.id;
+  updateEditorPlayheadUI();
+  bindNoteSidebar();
+}
+
+function updateEditorPlayheadUI(){
+  const grid = editorEl.querySelector('#grid');
+  if (!grid) return;
+  let ph = grid.querySelector('.ed-playhead');
+  if (!ph){
+    ph = document.createElement('div');
+    ph.className = 'ed-playhead';
+    ph.innerHTML = '<div class="ed-hit" title="拖拽调整播放进度"></div>';
+    grid.appendChild(ph);
+  }
+  const seg = getEditingSeg();
+  if (!seg){ ph.style.display = 'none'; return; }
+  const rel = playheadBeat - seg.start;
+  if (rel < 0 || rel > seg.len){
+    ph.style.display = 'none';
+  } else {
+    ph.style.display = 'block';
+    ph.style.left = (rel * ED_PX_BEAT) + 'px';
+  }
+}
+
+function startEditorSeekDrag(grid, seg, e){
+  const wasPlaying = playing;
+  if (playing) pausePlayback();
+
+  const applySeek = clientX => {
+    const r = grid.getBoundingClientRect();
+    let rel = (clientX - r.left) / ED_PX_BEAT;
+    rel = clamp(rel, 0, seg.len);
+    playheadBeat = snapBeat(seg.start + rel);
+    updatePlayheadUI(playheadBeat);
+  };
+
+  applySeek(e.clientX);
+
+  const onMove = ev => applySeek(ev.clientX);
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    if (wasPlaying) startPlayback(playheadBeat);
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+}
+
+editorEl.addEventListener('pointerdown', e => {
+  const actBtn = e.target.closest('[data-act]');
+  if (actBtn){
+    const seg = getEditingSeg();
+    if (!seg) return;
+    if (actBtn.dataset.act === 'importMidi'){
+      const input = editorEl.querySelector('#midiImportInput');
+      if (input) input.click();
+      return;
+    }
+    if (actBtn.dataset.act === 'exportMidi'){
+      downloadSegmentMidi();
+      return;
+    }
+    if (actBtn.dataset.act === 'clearNotes'){
+      if (!seg.notes.length) return;
+      pushHistory();
+      seg.notes = [];
+      state.selectedNoteIds.clear();
+      if (state.focus === 'note') state.focus = 'segment';
+      renderSegments();
+      renderEditor();
+      updateUndoRedoUI();
+      flashHint('已清空音符');
+    } else if (actBtn.dataset.act === 'delSeg'){
+      pushHistory();
+      state.segments = state.segments.filter(s => s.id !== seg.id);
+      state.selectedSegIds.delete(seg.id);
+      state.editingSegId = null;
+      state.selectedNoteIds.clear();
+      state.focus = state.selectedSegIds.size > 0 ? 'segment' : null;
+      autoBars();
+      renderSegments();
+      renderEditor();
+      updateBarsDisplay();
+      updateUndoRedoUI();
+      flashHint('已删除乐段');
+    }
+    return;
+  }
+
+  const grid = e.target.closest('.grid');
+  if (!grid || e.button !== 0) return;
+  const seg = getEditingSeg();
+  if (!seg) return;
+
+  if (e.target.closest('.ed-hit')){
+    e.preventDefault();
+    e.stopPropagation();
+    startEditorSeekDrag(grid, seg, e);
+    return;
+  }
+
+  const noteEl = e.target.closest('.note');
+
+  if (noteEl){
+    const nid = Number(noteEl.dataset.nid);
+    const note = seg.notes.find(n => n.id === nid);
+    if (!note) return;
+    if (e.shiftKey){ toggleNoteSelection(nid); e.preventDefault(); return; }
+
+    const r = noteEl.getBoundingClientRect();
+    let mode = 'move';
+    if (e.clientX - r.left < 6) mode = 'l';
+    else if (r.right - e.clientX < 6) mode = 'r';
+
+    state.selectedNoteIds = new Set([nid]);
+    applyNoteSelection(state.selectedNoteIds);
+    refreshNoteSidebar();
+
+    const targets = (mode === 'move' && state.selectedNoteIds.size > 1)
+      ? [...state.selectedNoteIds].map(id => seg.notes.find(n => n.id === id)).filter(Boolean)
+      : [note];
+
+    const orig = targets.map(n => ({ n, start: n.start, pitch: n.pitch, len: n.len }));
+    const minStart = Math.min(...orig.map(o => o.start));
+    const maxEnd   = Math.max(...orig.map(o => o.start + o.len));
+    const minPitch = Math.min(...orig.map(o => o.pitch));
+    const maxPitch = Math.max(...orig.map(o => o.pitch));
+
+    const startX = e.clientX, startY = e.clientY;
+    const color = (instrumentOf(seg.inst) || { color:'#8b93a7' }).color;
+    const roll = editorEl.querySelector('.roll');
+    let startScrollLeft = roll ? roll.scrollLeft : 0;
+    let moved = false;
+
+    const onMove = ev => {
+      updateEdgeAutoScroll(ev);
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!moved && Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+      if (!moved){
+        beginInteraction();
+        moved = true;
+        startScrollLeft = roll ? roll.scrollLeft : 0;
+        if (roll) startEdgeAutoScroll(() => editorEl.querySelector('.roll'), onMove, ev);
+      }
+
+      const scrollDelta = roll ? roll.scrollLeft - startScrollLeft : 0;
+      const dBeat = (dx + scrollDelta) / ED_PX_BEAT;
+      const dRow  = Math.round(dy / ROW_H);
+
+      if (mode === 'move'){
+        let dB = snapBeat(dBeat);
+        if (minStart + dB < 0) dB = -minStart;
+        if (maxEnd + dB > seg.len) dB = seg.len - maxEnd;
+        let dP = -dRow;
+        if (minPitch + dP < LOW_PITCH) dP = LOW_PITCH - minPitch;
+        if (maxPitch + dP > HIGH_PITCH) dP = HIGH_PITCH - maxPitch;
+        for (const o of orig){
+          o.n.start = o.start + dB;
+          o.n.pitch = o.pitch + dP;
+        }
+      } else if (mode === 'l'){
+        const o = orig[0];
+        const origEnd = o.start + o.len;
+        const ns = clamp(snapBeat(o.start + dBeat), 0, origEnd - STEP);
+        o.n.start = ns;
+        o.n.len   = origEnd - ns;
+      } else {
+        const o = orig[0];
+        o.n.len = clamp(snapBeat(o.len + dBeat), STEP, seg.len - o.start);
+      }
+
+      for (const o of orig){
+        const el = grid.querySelector(`.note[data-nid="${o.n.id}"]`);
+        if (el) noteStyle(el, o.n, color);
+      }
+      refreshGhostLayout(seg);
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      stopEdgeAutoScroll();
+      if (!moved){
+        applyNoteSelection(state.selectedNoteIds);
+        refreshNoteSidebar();
+      } else {
+        commitInteraction();
+        renderSegments();
+        renderEditor();
+        updateUndoRedoUI();
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    e.preventDefault();
+    return;
+  }
+
+  const rect = grid.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  if (state.tool === 'draw'){
+    createNoteByDraw(grid, seg, e.clientX, e.clientY, x, y);
+    e.preventDefault();
+    return;
+  }
+
+  startNoteBoxSelect(grid, seg, e);
+});
+
+editorEl.addEventListener('change', e => {
+  if (e.target.id !== 'midiImportInput') return;
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (file) importMidiFile(file);
+});
+
+function createNoteByDraw(grid, seg, clientX, clientY, x, y){
+  const stepIdx = Math.floor(x / STEP_W);
+  const rowIdx  = Math.floor(y / ROW_H);
+  if (rowIdx < 0 || rowIdx >= HIGH_PITCH - LOW_PITCH + 1) return;
+
+  const pitch = HIGH_PITCH - rowIdx;
+  const start = clamp(stepIdx * STEP, 0, Math.max(0, seg.len - STEP));
+
+  pushHistory();
+  const note = { id: state.seq++, start, len: STEP, pitch, volume: DEFAULT_VOLUME };
+  seg.notes.push(note);
+  state.selectedNoteIds = new Set([note.id]);
+  state.focus = 'note';
+  updateUndoRedoUI();
+
+  const inst = instrumentOf(seg.inst) || { color:'#8b93a7' };
+  const el   = document.createElement('div');
+  el.className = 'note selected';
+  el.dataset.nid = note.id;
+  el.innerHTML = noteHandlesHtml();
+  noteStyle(el, note, inst.color);
+  grid.appendChild(el);
+  refreshGhostLayout(seg);
+
+  const anchorBeat = note.start;
+  const startX = clientX, startY = clientY;
+  const roll = grid.closest('.roll');
+  let moved = false;
+
+  const onMove = ev => {
+    updateEdgeAutoScroll(ev);
+    const dx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!moved && Math.abs(dx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+    if (!moved){
+      moved = true;
+      if (roll) startEdgeAutoScroll(() => grid.closest('.roll'), onMove, ev);
+    }
+    const r = grid.getBoundingClientRect();
+    const curBeat = snapBeat((ev.clientX - r.left) / ED_PX_BEAT);
+    const s  = Math.min(anchorBeat, curBeat);
+    const e2 = Math.max(anchorBeat, curBeat);
+    const ns = clamp(s, 0, seg.len - STEP);
+    const nl = clamp(e2 - ns, STEP, seg.len - ns);
+    note.start = ns;
+    note.len   = nl;
+    noteStyle(el, note, inst.color);
+    refreshGhostLayout(seg);
+  };
+  const onUp = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    stopEdgeAutoScroll();
+    renderSegments();
+    renderEditor();
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+}
+
+function startNoteBoxSelect(grid, seg, e){
+  const startX = e.clientX, startY = e.clientY;
+  const viewport = grid.closest('.roll');
+  const startScrollLeft = viewport ? viewport.scrollLeft : 0;
+  let moved = false;
+  let boxEl = null;
+  let finished = false;
+  let lastIds = new Set();
+
+  const onMove = ev => {
+    updateEdgeAutoScroll(ev);
+    const rawDx = ev.clientX - startX;
+    const dy = ev.clientY - startY;
+    if (!moved && Math.abs(rawDx) < DRAG_THRESHOLD && Math.abs(dy) < DRAG_THRESHOLD) return;
+    if (!moved){
+      moved = true;
+      boxEl = createBoxEl();
+      if (viewport) startEdgeAutoScroll(() => grid.closest('.roll'), onMove, ev);
+    }
+
+    const scrollDelta = viewport ? viewport.scrollLeft - startScrollLeft : 0;
+    const anchorX = startX - scrollDelta;
+    const l = Math.min(anchorX, ev.clientX);
+    const t = Math.min(startY, ev.clientY);
+    const w = Math.abs(ev.clientX - anchorX), h = Math.abs(dy);
+    const keys = editorEl.querySelector('.keys');
+    showBoxEl(boxEl, l, t, w, h, keys ? keys.getBoundingClientRect().right : null);
+
+    lastIds = new Set();
+    grid.querySelectorAll('.note').forEach(el => {
+      const r = el.getBoundingClientRect();
+      const sel = r.right > l && r.left < l + w && r.bottom > t && r.top < t + h;
+      el.classList.toggle('selected', sel);
+      if (sel) lastIds.add(Number(el.dataset.nid));
+    });
+  };
+
+  const onUp = () => {
+    if (finished) return;
+    finished = true;
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    stopEdgeAutoScroll();
+    if (boxEl) boxEl.remove();
+    if (!moved){
+      state.selectedNoteIds.clear();
+      state.focus = state.editingSegId != null ? 'segment' : null;
+      applyNoteSelection(state.selectedNoteIds);
+      refreshNoteSidebar();
+      const gr = grid.getBoundingClientRect();
+      const rel = clamp((startX - gr.left) / ED_PX_BEAT, 0, seg.len);
+      seekAndResume(snapBeat(seg.start + rel));
+    } else {
+      state.selectedNoteIds = lastIds;
+      if (lastIds.size > 0) state.focus = 'note';
+      else state.focus = state.editingSegId != null ? 'segment' : null;
+      applyNoteSelection(lastIds);
+      refreshNoteSidebar();
+      if (lastIds.size > 0) flashHint(`已选中 ${lastIds.size} 个音符`);
+    }
+  };
+
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  e.preventDefault();
+}
+
+/* ============================================================
+   工具栏
+   ============================================================ */
+document.querySelectorAll('.tool').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tool').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.tool = btn.dataset.tool;
+    scrollEl.style.cursor = state.tool === 'draw' ? 'crosshair' : 'default';
+  });
+});
+
+$('#addTrackBtn').addEventListener('click', () => toggleInstrumentDrawer());
+
+instrumentDrawer.addEventListener('dragstart', e => {
+  const item = e.target.closest('.drawer-item');
+  if (!item) return;
+  trackDrag = { kind: 'new', type: item.dataset.type };
+  e.dataTransfer.setData('text/plain', JSON.stringify(trackDrag));
+  e.dataTransfer.effectAllowed = 'copy';
+});
+instrumentDrawer.addEventListener('dragend', () => {
+  trackDrag = null;
+  clearDropMarks();
+});
+
+labelsEl.addEventListener('dragstart', e => {
+  const label = e.target.closest('.label');
+  if (!label) return;
+  if (e.target.closest('.label-del')){ e.preventDefault(); return; }
+  trackDrag = { kind: 'move', trackId: label.dataset.trackId };
+  e.dataTransfer.setData('text/plain', JSON.stringify(trackDrag));
+  e.dataTransfer.effectAllowed = 'move';
+  const lb = label;
+  requestAnimationFrame(() => lb.classList.add('dragging'));
+});
+labelsEl.addEventListener('dragend', e => {
+  const label = e.target.closest('.label');
+  if (label) label.classList.remove('dragging');
+  trackDrag = null;
+  clearDropMarks();
+});
+
+function handleTrackDragOver(e, source){
+  const drag = readTrackDrag(e);
+  if (!drag) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = drag.kind === 'move' ? 'move' : 'copy';
+  const info = dropTargetInfo(e, source);
+  showDropMark(info.index, info.replaceId);
+}
+function handleTrackDrop(e, source){
+  const drag = readTrackDrag(e);
+  if (!drag) return;
+  e.preventDefault();
+  const info = dropTargetInfo(e, source);
+  clearDropMarks();
+  if (drag.kind === 'move') reorderTrack(drag.trackId, info.index);
+  else insertOrReplaceTrack(drag.type, info.index, info.replaceId);
+  trackDrag = null;
+}
+labelsEl.addEventListener('dragover', e => handleTrackDragOver(e, 'labels'));
+labelsEl.addEventListener('drop', e => handleTrackDrop(e, 'labels'));
+tracksEl.addEventListener('dragover', e => handleTrackDragOver(e, 'tracks'));
+tracksEl.addEventListener('drop', e => handleTrackDrop(e, 'tracks'));
+
+labelsEl.addEventListener('click', e => {
+  const btn = e.target.closest('.label-del');
+  if (!btn) return;
+  e.stopPropagation();
+  deleteTrack(btn.dataset.trackId);
+});
+
+$('#bpmInput').addEventListener('input', e => {
+  if (playing) pausePlayback();
+  state.bpm = clamp(Number(e.target.value) || 120, 40, 240);
+});
+
+$('#meterSelect').addEventListener('change', e => {
+  if (playing) pausePlayback();
+  pushHistory();
+  state.beatsPerBar = Number(e.target.value);
+  autoBars();
+  renderAll();
+  playheadBeat = clamp(playheadBeat, 0, totalBeats());
+  updatePlayheadUI(playheadBeat);
+  updateUndoRedoUI();
+});
+
+function closeMenus(){
+  const opened = document.querySelectorAll('.menu.open');
+  if (!opened.length) return false;
+  opened.forEach(m => m.classList.remove('open'));
+  return true;
+}
+document.addEventListener('click', e => {
+  const toggle = e.target.closest('[data-menu-toggle]');
+  if (toggle){
+    const menu = toggle.closest('.menu');
+    const wasOpen = menu.classList.contains('open');
+    closeMenus();
+    if (!wasOpen) menu.classList.add('open');
+    e.preventDefault();
+    return;
+  }
+  const action = e.target.closest('[data-menu-act]');
+  if (action){
+    const act = action.dataset.menuAct;
+    closeMenus();
+    if (act === 'saveItbd') saveItbd();
+    else if (act === 'openItbd') $('#itbdInput').click();
+    else if (act === 'copy') copySelected();
+    else if (act === 'paste') pasteClip();
+    else if (act === 'cut') cutSelected();
+    else if (act === 'delete') deleteSelected();
+    else if (act === 'clearAll') clearAllSegments();
+    else if (act === 'undo') undo();
+    else if (act === 'redo') redo();
+    return;
+  }
+  if (!e.target.closest('.menu')) closeMenus();
+});
+$('#itbdInput').addEventListener('change', e => {
+  const file = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (file) loadItbdFile(file);
+});
+
+$('#undoBtn').addEventListener('click', undo);
+$('#redoBtn').addEventListener('click', redo);
+
+$('#uiSettingsBtn').addEventListener('click', openUiModal);
+$('#uiModalClose').addEventListener('click', closeUiModal);
+uiModal.addEventListener('pointerdown', e => { if (e.target === uiModal) closeUiModal(); });
+
+$('#previewToggle').addEventListener('change', e => {
+  state.previewNotes = e.target.checked;
+  renderSegments();
+  saveUiPrefs();
+  flashHint(state.previewNotes ? '已开启乐段内音符预览' : '已关闭乐段内音符预览');
+});
+$('#segOpacity').addEventListener('input', e => {
+  state.segmentOpacity = clamp(parseInt(e.target.value, 10) || 100, 20, 100);
+  $('#segOpacityVal').textContent = state.segmentOpacity + '%';
+  tracksEl.querySelectorAll('.segment').forEach(el => {
+    const seg = state.segments.find(s => s.id === Number(el.dataset.id));
+    if (seg) applySegmentStyle(el, seg);
+  });
+  saveUiPrefs();
+});
+$('#ghostOpacity').addEventListener('input', e => {
+  state.ghostNoteOpacity = clamp(parseInt(e.target.value, 10) || 25, 5, 70);
+  $('#ghostOpacityVal').textContent = state.ghostNoteOpacity + '%';
+  refreshGhostNotes();
+  saveUiPrefs();
+});
+$('#overlapMode').addEventListener('change', e => {
+  state.overlapMode = e.target.value;
+  renderSegments();
+  saveUiPrefs();
+  const names = { both:'高亮 + 混合', blend:'透明混合', hatch:'斜纹标注', off:'关闭' };
+  flashHint('旋律段重叠时：' + (names[state.overlapMode] || state.overlapMode));
+});
+
+function clearAllSegments(){
+  if (!state.segments.length) return;
+  pausePlayback();
+  pushHistory();
+  state.segments = [];
+  state.selectedSegIds.clear();
+  state.selectedNoteIds.clear();
+  state.editingSegId = null;
+  state.focus = null;
+  autoBars();
+  renderSegments();
+  renderEditor();
+  updateBarsDisplay();
+  updateUndoRedoUI();
+}
+
+/* ============================================================
+   音频合成器
+   ------------------------------------------------------------
+   piano：triangle 基频 + 2x/3x/4x/5x/6x 泛音叠加
+          attack 4ms，快速衰减 → 清脆
+   drum ：底鼓 / 军鼓 / 踩镲
+   flute：保持到结尾前衰减 + 两级回声
+   ============================================================ */
+let audioCtx         = null;
+let playing          = false;
+let playRaf          = null;
+let playStartCtxTime = 0;
+let playStartBeat    = 0;
+let playheadBeat     = 0;
+let scheduledNodes   = [];
+let playEvents       = [];
+let nextEventIdx     = 0;
+let playSpb          = 0.5;
+const SCHEDULE_AHEAD = 0.6;
+
+let noiseBuffer = null;
+function getNoiseBuffer(ctx){
+  if (!noiseBuffer || noiseBuffer.sampleRate !== ctx.sampleRate){
+    const len = Math.floor(ctx.sampleRate * 1);
+    noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuffer;
+}
+
+function ensureAudio(){
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function currentBeat(){
+  if (!playing || !audioCtx) return playheadBeat;
+  return playStartBeat + (audioCtx.currentTime - playStartCtxTime) * state.bpm / 60;
+}
+
+function scheduleNote(ctx, instId, pitch, when, durSec, volume){
+  const vol = clamp(volume == null ? DEFAULT_VOLUME : volume, 0, 100) / 100;
+  const peak = Math.max(0.0002, 0.13 * vol);
+  const freq = 440 * Math.pow(2, (pitch - 69) / 12);
+  const inst = instrumentOf(instId);
+  const synth = inst ? (inst.synth || 'lead') : 'lead';
+
+  const sources = [];
+  const gains = [];
+
+  if (synth === 'drum'){
+    if (pitch <= 36){
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(140, when);
+      osc.frequency.exponentialRampToValueAtTime(45, when + 0.08);
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(peak * 1.3, when + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.18);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(when);
+      osc.stop(when + 0.22);
+      sources.push(osc);
+      gains.push(g);
+    } else if (pitch === 38){
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = 200;
+      g.gain.setValueAtTime(0.0001, when);
+      g.gain.exponentialRampToValueAtTime(peak * 0.4, when + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, when + 0.1);
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(when);
+      osc.stop(when + 0.12);
+      sources.push(osc);
+      gains.push(g);
+
+      const noise = ctx.createBufferSource();
+      noise.buffer = getNoiseBuffer(ctx);
+      const ng = ctx.createGain();
+      const nf = ctx.createBiquadFilter();
+      nf.type = 'bandpass';
+      nf.frequency.value = 1200;
+      nf.Q.value = 0.6;
+      ng.gain.setValueAtTime(0.0001, when);
+      ng.gain.exponentialRampToValueAtTime(peak * 0.8, when + 0.003);
+      ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.1);
+      noise.connect(nf);
+      nf.connect(ng);
+      ng.connect(ctx.destination);
+      noise.start(when);
+      noise.stop(when + 0.15);
+      sources.push(noise);
+      gains.push(ng);
+    } else {
+      const noise = ctx.createBufferSource();
+      noise.buffer = getNoiseBuffer(ctx);
+      const ng = ctx.createGain();
+      const nf = ctx.createBiquadFilter();
+      nf.type = 'highpass';
+      nf.frequency.value = 7000;
+      ng.gain.setValueAtTime(0.0001, when);
+      ng.gain.exponentialRampToValueAtTime(peak * 0.45, when + 0.003);
+      ng.gain.exponentialRampToValueAtTime(0.0001, when + 0.06);
+      noise.connect(nf);
+      nf.connect(ng);
+      ng.connect(ctx.destination);
+      noise.start(when);
+      noise.stop(when + 0.09);
+      sources.push(noise);
+      gains.push(ng);
+    }
+  }
+  /* ---------- 钢琴：triangle 基频 + 高次泛音叠加，快速起音 + 快速衰减 → 清脆 ---------- */
+  else if (synth === 'piano'){
+    const harmonics = [
+      { ratio: 1, type: 'triangle', gain: 0.55 },
+      { ratio: 2, type: 'sine',     gain: 0.28 },
+      { ratio: 3, type: 'sine',     gain: 0.18 },
+      { ratio: 4, type: 'sine',     gain: 0.12 },
+      { ratio: 5, type: 'sine',     gain: 0.07 },
+      { ratio: 6, type: 'sine',     gain: 0.05 },
+    ];
+    const attack   = 0.004;
+    const floor    = 0.0002;
+    const playDur  = Math.max(0.07, durSec);
+    const release  = Math.min(0.12, playDur * 0.8);
+    const end      = when + playDur;
+    const decay1   = Math.min(when + attack + 0.08, end - 0.005);
+    const decay2   = Math.min(when + attack + 0.28, end - 0.002);
+
+    for (const h of harmonics){
+      const osc = ctx.createOscillator();
+      const g   = ctx.createGain();
+      osc.type = h.type;
+      osc.frequency.value = freq * h.ratio;
+      const hPeak = Math.max(floor * 2, peak * h.gain);
+      const d1Val = Math.max(floor, hPeak * 0.45);
+      const d2Val = Math.max(floor, hPeak * 0.18);
+
+      g.gain.setValueAtTime(floor, when);
+      g.gain.exponentialRampToValueAtTime(hPeak, when + attack);
+      if (decay1 > when + attack) g.gain.exponentialRampToValueAtTime(d1Val, decay1);
+      if (decay2 > decay1) g.gain.exponentialRampToValueAtTime(d2Val, decay2);
+      g.gain.exponentialRampToValueAtTime(floor, end + release);
+
+      osc.connect(g);
+      g.connect(ctx.destination);
+      osc.start(when);
+      osc.stop(end + release + 0.05);
+      sources.push(osc);
+      gains.push(g);
+    }
+  }
+  else if (synth === 'flute'){
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    const attack  = 0.05;
+    const preEnd  = 0.12;
+    const release = 0.15;
+    const sustainStart = when + attack;
+    const sustainEnd   = when + Math.max(attack, durSec - preEnd);
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(peak, sustainStart);
+    g.gain.setValueAtTime(peak, sustainEnd);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + durSec + release);
+
+    const delay1 = ctx.createDelay(1.0);
+    delay1.delayTime.value = 0.20;
+    const echo1  = ctx.createGain();
+    echo1.gain.value = 0.22;
+    const delay2 = ctx.createDelay(1.0);
+    delay2.delayTime.value = 0.30;
+    const echo2  = ctx.createGain();
+    echo2.gain.value = 0.10;
+
+    osc.connect(g);
+    g.connect(ctx.destination);
+    g.connect(delay1);
+    delay1.connect(echo1);
+    echo1.connect(ctx.destination);
+    echo1.connect(delay2);
+    delay2.connect(echo2);
+    echo2.connect(ctx.destination);
+
+    osc.start(when);
+    osc.stop(when + durSec + release + 1.0);
+    sources.push(osc);
+    gains.push(g, echo1, echo2);
+  }
+  else if (synth === 'pad'){
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    const attack = 0.1;
+    const release = 0.3;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.linearRampToValueAtTime(peak * 0.8, when + attack);
+    g.gain.setValueAtTime(peak * 0.8, when + Math.max(attack, durSec * 0.6));
+    g.gain.exponentialRampToValueAtTime(0.0001, when + durSec + release);
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(when);
+    osc.stop(when + durSec + release + 0.1);
+    sources.push(osc);
+    gains.push(g);
+  }
+  else if (synth === 'bass'){
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(peak, when + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.1, durSec));
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(when);
+    osc.stop(when + durSec + 0.15);
+    sources.push(osc);
+    gains.push(g);
+  }
+  else {
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(peak, when + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.09, durSec));
+    osc.connect(g);
+    g.connect(ctx.destination);
+    osc.start(when);
+    osc.stop(when + durSec + 0.15);
+    sources.push(osc);
+    gains.push(g);
+  }
+
+  if (!sources.length) return;
+  const rec = { sources, gains };
+  scheduledNodes.push(rec);
+  const last = sources[sources.length - 1];
+  last.onended = () => {
+    const i = scheduledNodes.indexOf(rec);
+    if (i >= 0) scheduledNodes.splice(i, 1);
+  };
+}
+
+function stopAllScheduled(){
+  if (!audioCtx){ scheduledNodes = []; return; }
+  const now = audioCtx.currentTime;
+  for (const rec of scheduledNodes){
+    for (const gain of rec.gains){
+      try{
+        const v = Math.max(gain.gain.value, 0.0001);
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setValueAtTime(v, now);
+        gain.gain.linearRampToValueAtTime(0.0001, now + 0.025);
+      }catch(_){ }
+    }
+    for (const src of rec.sources){
+      try{ src.stop(now + 0.04); }catch(_){ }
+    }
+  }
+  scheduledNodes = [];
+}
+function resetScheduler(){
+  playEvents = [];
+  nextEventIdx = 0;
+}
+function collectPlayEvents(fromBeat){
+  const events = [];
+  for (const seg of state.segments){
+    for (const n of seg.notes){
+      const noteStart = seg.start + n.start;
+      const noteEnd   = noteStart + n.len;
+      if (noteEnd <= fromBeat) continue;
+      const from = Math.max(noteStart, fromBeat);
+      const dur  = noteEnd - from;
+      if (dur <= 0.001) continue;
+      events.push({ beat: from, dur, inst: seg.inst, pitch: n.pitch, volume: volOf(n) });
+    }
+  }
+  events.sort((a, b) => a.beat - b.beat || a.pitch - b.pitch);
+  return events;
+}
+function scheduleUpcoming(){
+  if (!playing || !audioCtx) return;
+  const now = audioCtx.currentTime;
+  const horizon = now + SCHEDULE_AHEAD;
+  while (nextEventIdx < playEvents.length){
+    const ev = playEvents[nextEventIdx];
+    const when = playStartCtxTime + (ev.beat - playStartBeat) * playSpb;
+    if (when > horizon) break;
+    nextEventIdx++;
+    const endWhen = when + ev.dur * playSpb;
+    if (endWhen <= now) continue;
+    const from = Math.max(when, now + 0.005);
+    scheduleNote(audioCtx, ev.inst, ev.pitch, from, Math.max(0.01, endWhen - from), ev.volume);
+  }
+}
+
+function updatePlayUI(){
+  playBtn.innerHTML = playing
+    ? '<i class="fa-solid fa-pause"></i>暂停'
+    : '<i class="fa-solid fa-play"></i>播放';
+  playBtn.classList.toggle('active', playing);
+}
+function updatePlayheadUI(beat){
+  playhead.style.left = (beat * state.pxPerBeat) + 'px';
+  updateEditorPlayheadUI();
+}
+function startPlayback(fromBeat){
+  const ctx = ensureAudio();
+  ctx.resume();
+  stopAllScheduled();
+  resetScheduler();
+  cancelAnimationFrame(playRaf);
+
+  const total = totalBeats();
+  let start = clamp(fromBeat, 0, total);
+  if (start >= total) start = 0;
+
+  playSpb = 60 / state.bpm;
+  const t0 = ctx.currentTime + 0.08;
+  playStartCtxTime = t0;
+  playStartBeat    = start;
+  playheadBeat     = start;
+  playEvents       = collectPlayEvents(start);
+  nextEventIdx     = 0;
+
+  playing = true;
+  scheduleUpcoming();
+  updatePlayUI();
+  updatePlayheadUI(start);
+  playRaf = requestAnimationFrame(tick);
+}
+function pausePlayback(){
+  if (!playing) return;
+  const b = clamp(currentBeat(), 0, totalBeats());
+  playing = false;
+  cancelAnimationFrame(playRaf);
+  stopAllScheduled();
+  resetScheduler();
+  playheadBeat = b;
+  updatePlayheadUI(b);
+  updatePlayUI();
+}
+function stopPlayback(){
+  if (playing) pausePlayback();
+  stopAllScheduled();
+  resetScheduler();
+  playheadBeat = 0;
+  updatePlayheadUI(0);
+  updatePlayUI();
+}
+function tick(){
+  if (!playing) return;
+  scheduleUpcoming();
+  const total = totalBeats();
+  const beat  = currentBeat();
+  if (beat >= total){
+    playing = false;
+    cancelAnimationFrame(playRaf);
+    stopAllScheduled();
+    resetScheduler();
+    playheadBeat = 0;
+    updatePlayheadUI(0);
+    updatePlayUI();
+    return;
+  }
+  if (beat >= 0){
+    playheadBeat = beat;
+    updatePlayheadUI(beat);
+  }
+  playRaf = requestAnimationFrame(tick);
+}
+playBtn.addEventListener('click', () => {
+  if (playing) pausePlayback();
+  else startPlayback(playheadBeat);
+});
+stopBtn.addEventListener('click', stopPlayback);
+
+/* ============================================================
+   进度线拖拽（轨道区）
+   ============================================================ */
+let seekDrag = false;
+let resumeAfterSeek = false;
+
+function beatFromClientX(clientX){
+  const r = scrollEl.getBoundingClientRect();
+  return (clientX - r.left) / state.pxPerBeat;
+}
+function seekTo(beat){
+  playheadBeat = clamp(beat, 0, totalBeats());
+  updatePlayheadUI(playheadBeat);
+}
+function seekAndResume(beat){
+  const wasPlaying = playing;
+  if (playing) pausePlayback();
+  seekTo(beat);
+  if (wasPlaying) startPlayback(playheadBeat);
+}
+
+playhead.querySelector('.grip').addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  seekDrag = true;
+  resumeAfterSeek = playing;
+  if (playing) pausePlayback();
+  window.addEventListener('pointermove', onSeekMove);
+  window.addEventListener('pointerup', onSeekUp);
+});
+function onSeekMove(e){
+  if (!seekDrag) return;
+  seekTo(snapBeat(beatFromClientX(e.clientX)));
+}
+function onSeekUp(){
+  if (!seekDrag) return;
+  seekDrag = false;
+  window.removeEventListener('pointermove', onSeekMove);
+  window.removeEventListener('pointerup', onSeekUp);
+  if (resumeAfterSeek) startPlayback(playheadBeat);
+  resumeAfterSeek = false;
+}
+rulerEl.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  seekAndResume(snapBeat(beatFromClientX(e.clientX)));
+});
+
+/* ============================================================
+   默认曲目：《欢乐颂》主题（贝多芬第九交响曲，公有领域）
+   ------------------------------------------------------------
+   旋律 / 低音来源：Mutopia Project "Ode to Joy" (Peter Chubb, PD)，
+   经 musictheoryprint.com 整理为 G 大调 4/4 共 16 小节（62 个旋律音）：
+   https://musictheoryprint.com/charts/ode-to-joy-piano-notes
+   和声垫与鼓组为编辑器演示编配。
+   ============================================================ */
+function seedDemo(){
+  const mk = (inst, start, len, notes, vol) => {
+    const v = vol == null ? DEFAULT_VOLUME : vol;
+    state.segments.push({
+      id: state.seq++, inst, start, len,
+      notes: notes.map(([s, l, p]) => ({ id: state.seq++, start: s, len: l, pitch: p, volume: v })),
+    });
+  };
+  const q = 1, h = 2, dq = 1.5, e = 0.5;
+  const barsToNotes = bars => {
+    const out = [];
+    let t = 0;
+    for (const bar of bars){
+      for (const [pitch, dur] of bar){ out.push([t, dur, pitch]); t += dur; }
+    }
+    return out;
+  };
+
+  /* 旋律：B4=71 C5=72 D5=74 A4=69 G4=67，每 4 小节一个段 */
+  const melody = [
+    [[71,q],[71,q],[72,q],[74,q]],
+    [[74,q],[72,q],[71,q],[69,q]],
+    [[67,q],[67,q],[69,q],[71,q]],
+    [[71,dq],[69,e],[69,h]],
+    [[71,q],[71,q],[72,q],[74,q]],
+    [[74,q],[72,q],[71,q],[69,q]],
+    [[67,q],[67,q],[69,q],[71,q]],
+    [[69,dq],[67,e],[67,h]],
+    [[69,q],[69,q],[71,q],[67,q]],
+    [[69,e],[71,e],[72,q],[71,q],[67,q]],
+    [[69,e],[71,e],[72,q],[71,q],[69,q]],
+    [[67,q],[69,q],[74,h]],
+    [[71,q],[71,q],[72,q],[74,q]],
+    [[74,q],[72,q],[71,q],[69,q]],
+    [[67,q],[67,q],[69,q],[71,q]],
+    [[69,dq],[67,e],[67,h]],
+  ];
+  for (let i = 0; i < 4; i++){
+    mk('piano', i * 16, 16, barsToNotes(melody.slice(i * 4, i * 4 + 4)), 92);
+  }
+
+  /* 低音：G3=55 E3=52 F#3=54 D3=50 B3=59 A3=57 G2=43 D#3=51 */
+  const bass = [
+    [[55,q],[55,q],[55,q],[55,q]],
+    [[52,q],[54,q],[55,q],[50,q]],
+    [[59,q],[59,q],[57,q],[55,q]],
+    [[50,q],[50,q],[50,h]],
+    [[55,q],[55,q],[55,q],[55,q]],
+    [[52,q],[54,q],[55,q],[50,q]],
+    [[59,q],[59,q],[57,q],[55,q]],
+    [[50,q],[50,q],[43,h]],
+    [[50,q],[50,q],[50,q],[50,q]],
+    [[50,q],[50,q],[50,q],[50,q]],
+    [[50,q],[50,q],[51,q],[51,q]],
+    [[52,q],[45,q],[50,h]],
+    [[55,q],[55,q],[53,q],[53,q]],
+    [[52,q],[54,q],[55,q],[48,q]],
+    [[48,q],[47,q],[45,q],[43,q]],
+    [[50,q],[50,q],[43,h]],
+  ];
+  for (let i = 0; i < 2; i++){
+    mk('bass', i * 32, 32, barsToNotes(bass.slice(i * 8, i * 8 + 8)), 72);
+  }
+
+  /* 和声垫：G / C / D 三和弦，每小节一个整音符 */
+  const padBars = [
+    [55,59,62], [60,64,67], [55,59,62], [50,54,57],
+    [55,59,62], [60,64,67], [55,59,62], [50,54,57],
+    [55,59,62], [55,59,62], [50,54,57], [50,54,57],
+    [55,59,62], [60,64,67], [55,59,62], [55,59,62],
+  ];
+  const padNotes = [];
+  padBars.forEach((chord, i) => {
+    for (const pitch of chord) padNotes.push([i * 4, 4, pitch]);
+  });
+  mk('pad', 0, 64, padNotes, 40);
+
+  /* 鼓组：底鼓 36 / 军鼓 38 / 踩镲 42，每拍一击 + 反拍踩镲 */
+  const drumNotes = [];
+  for (let bar = 0; bar < 16; bar++){
+    for (let beat = 0; beat < 4; beat++){
+      drumNotes.push([bar * 4 + beat, 0.25, beat % 2 === 0 ? 36 : 38]);
+      drumNotes.push([bar * 4 + beat + 0.5, 0.25, 42]);
+    }
+  }
+  mk('drum', 0, 64, drumNotes, 48);
+}
+
+/* ============================================================
+   启动
+   ============================================================ */
+loadUiPrefs();
+syncUiControls();
+renderInstrumentDrawer();
+seedDemo();
+autoBars();
+renderAll();
+updatePlayheadUI(0);
+updatePlayUI();
+</script>
+</body>
+</html>

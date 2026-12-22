@@ -24,6 +24,7 @@ export default class AudioEngine {
     this.playEvents = [];
     this.nextEventIdx = 0;
     this.scheduledNodes = [];
+    this.customStops = new Set();
     this.schedulerTimer = null;
     this.uiRaf = null;
     this.lastUiAt = 0;
@@ -90,7 +91,7 @@ export default class AudioEngine {
       : (typeof preset?.play === 'function' ? preset.play : null);
     if (customPlay) {
       try {
-        customPlay({
+        const result = customPlay({
           context: ctx,
           when,
           duration: durSec,
@@ -100,6 +101,27 @@ export default class AudioEngine {
           amplitude: peak,
           track: inst,
         });
+        const stopper = typeof result === 'function'
+          ? result
+          : (typeof result?.stop === 'function' ? result.stop.bind(result) : null);
+        if (stopper) {
+          let active = true;
+          const rec = {
+            stop: () => {
+              if (!active) return;
+              active = false;
+              try {
+                stopper();
+              } catch (error) {
+                console.error('自定义乐器停止失败', error);
+              }
+              this.customStops.delete(rec);
+            },
+          };
+          this.customStops.add(rec);
+          const lifeMs = Math.max(0, (when - ctx.currentTime) + durSec + 2) * 1000;
+          setTimeout(() => rec.stop(), lifeMs);
+        }
       } catch (error) {
         console.error('自定义乐器播放失败', error);
       }
@@ -325,6 +347,14 @@ export default class AudioEngine {
   }
 
   stopAllScheduled() {
+    for (const rec of Array.from(this.customStops)) {
+      try {
+        rec.stop();
+      } catch (_) {
+        // custom stopper may already be inactive
+      }
+    }
+    this.customStops.clear();
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     for (const rec of this.scheduledNodes) {

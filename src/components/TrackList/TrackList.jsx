@@ -295,6 +295,8 @@ export default function TrackList({
     let lastX = event.clientX;
     let lastY = event.clientY;
     const scrollElement = rootRef.current;
+    const startScrollLeft = scrollElement?.scrollLeft || 0;
+    const startScrollTop = scrollElement?.scrollTop || 0;
 
     const applyBox = (clientX, clientY) => {
       const areaRect = scrollElement?.getBoundingClientRect();
@@ -314,7 +316,11 @@ export default function TrackList({
           top: clientY,
           bottom: clientY,
         };
-      const clipped = clipBox(startX, startY, clientX, clientY, bounds);
+      const scrollLeftDelta = (scrollElement?.scrollLeft || 0) - startScrollLeft;
+      const scrollTopDelta = (scrollElement?.scrollTop || 0) - startScrollTop;
+      const anchorX = startX - scrollLeftDelta;
+      const anchorY = startY - scrollTopDelta;
+      const clipped = clipBox(anchorX, anchorY, clientX, clientY, bounds);
       setBox({
         left: clipped.left,
         top: clipped.top,
@@ -322,17 +328,16 @@ export default function TrackList({
         height: clipped.height,
       });
 
+      const { contentLeft, contentRight, contentTop, contentBottom } = clipped;
       ids = [];
-      if (clipped.width <= 0 || clipped.height <= 0) {
+      if (contentRight <= contentLeft || contentBottom <= contentTop) {
         setBoxSelection(ids);
         return;
       }
-      const right = clipped.left + clipped.width;
-      const bottom = clipped.top + clipped.height;
       rootRef.current?.querySelectorAll('.ib-segment').forEach(element => {
         const itemRect = element.getBoundingClientRect();
-        if (itemRect.right > clipped.left && itemRect.left < right
-          && itemRect.bottom > clipped.top && itemRect.top < bottom) {
+        if (itemRect.right > contentLeft && itemRect.left < contentRight
+          && itemRect.bottom > contentTop && itemRect.top < contentBottom) {
           ids.push(Number(element.dataset.segmentId));
         }
       });

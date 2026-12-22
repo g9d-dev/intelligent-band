@@ -1,3 +1,5 @@
+import { violinInstrument } from './violin';
+
 export const BASE_INSTRUMENTS = [
   { type: 'lead', name: '主音 Lead', color: '#5b9dff', synth: 'lead' },
   { type: 'pad', name: '和声 Pad', color: '#4dd4ac', synth: 'pad' },
@@ -5,6 +7,7 @@ export const BASE_INSTRUMENTS = [
   { type: 'drum', name: '鼓组 Drum', color: '#ff6f91', synth: 'drum' },
   { type: 'piano', name: '钢琴 Piano', color: '#c78bff', synth: 'piano' },
   { type: 'flute', name: '笛子 Flute', color: '#ffd36e', synth: 'flute' },
+  { ...violinInstrument, type: 'violin', color: '#7ee787' },
 ];
 
 const EXTRA_COLORS = ['#7ee787', '#ff9f68', '#8ab4ff', '#f778ba', '#d2a8ff', '#ffe066'];
