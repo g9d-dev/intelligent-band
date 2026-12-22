@@ -1,0 +1,66 @@
+name: Build & Release Distribution ZIPs
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Build web app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Stage app into isolated packager
+        run: |
+          mkdir -p .github/packaging/app
+          cp -R dist/app/. .github/packaging/app/
+
+      - name: Cache Electron binaries
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-${{ runner.os }}-${{ hashFiles('.github/packaging/package-lock.json') }}
+
+      - name: Install packager dependencies
+        working-directory: .github/packaging
+        run: npm ci
+
+      - name: Sync version from root package.json
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          node -e "const fs=require('fs');const p='.github/packaging/package.json';const j=JSON.parse(fs.readFileSync(p,'utf8'));j.version=process.argv[1];fs.writeFileSync(p,JSON.stringify(j,null,2)+'\n')" "$VERSION"
+          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Package Windows & Linux ZIPs
+        working-directory: .github/packaging
+        run: npx electron-builder --win --linux --x64 --publish never
+
+      - name: Create Release with ZIP assets
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.APP_VERSION }}-r${{ github.run_number }}
+          name: v${{ env.APP_VERSION }} (build ${{ github.run_number }})
+          generate_release_notes: true
+          prerelease: false
+          files: .github/packaging/dist/*.zip

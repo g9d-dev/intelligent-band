@@ -1,0 +1,14 @@
+{
+  "name": "intelligent-band-desktop-packaging",
+  "version": "0.0.0",
+  "private": true,
+  "description": "CI-only Electron packager for Intelligent Band distribution ZIPs. Not part of the published npm package or the web app.",
+  "main": "main.js",
+  "scripts": {
+    "pack": "electron-builder --win --linux --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

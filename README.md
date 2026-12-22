@@ -21,6 +21,42 @@ G9D Intelligent Band 传统 HTML 版本已停更，新版本更新均在 React �
 - 撤销/重做、复制/剪切/粘贴、删除、全选等快捷键和菜单操作。
 - 界面偏好持久化：预览开关、透明度、重叠模式、图标库等。
 
+### 版本管理
+
+#### 社区版（v x.x.x）
+
+小型版本更新（末位数字的更改）表示 bug 的修复或新功能的测试；
+
+中型更新（中间数字的更改）表示新功能的确凿添加；
+
+可能会提供打包分发，并添加进 [IBand 版本分发](https://itbd.g9d.com.cn/all.html) 和 Release 列表中；
+
+#### 稳定版（v X）
+
+重大版本更新（首位数字的更改）表示架构重构或大型优化等。
+
+一定会有分发。
+
+### 版本示例
+
+比如，IBand 的版本历史形式可能如下所示：
+
+```plain
+v0.0.1
+v0.0.2
+v0.1.0
+v0.1.1
+v0.1.2
+v1
+v1.0.1
+v1.0.2
+v1.1.0
+v2
+v2.0.1
+...
+（此处为假数据，仅供形式参考）
+```
+
 
 ### 主要快捷键
 
@@ -40,6 +76,22 @@ G9D Intelligent Band 传统 HTML 版本已停更，新版本更新均在 React �
 ### 环境要求
 
 建议使用 Node.js 20 LTS 或更高版本，并使用 npm 10+。
+
+### 下载项目
+
+[Github 链接](https://github.com/g9d-dev/intelligent-band)，给个 Star 求求了。
+
+如果使用 git 命令行工具：
+
+```bash
+git clone https://github.com/g9d-dev/intelligent-band.git
+```
+
+### 下载旧版本（可选）
+
+可以在 [Github 链接](https://github.com/g9d-dev/intelligent-band/commits/main) 中获得历史版本的仓库链接。
+
+如果您是用户或想访问远古版本，请访问 [IBand 版本分发](https://itbd.g9d.com.cn/all.html)。
 
 ### 安装依赖
 

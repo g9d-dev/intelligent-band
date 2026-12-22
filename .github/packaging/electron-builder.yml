@@ -1,0 +1,17 @@
+appId: com.g9d.intelligent-band
+productName: Intelligent Band
+copyright: Copyright © G9D
+asar: true
+directories:
+  output: dist
+files:
+  - main.js
+  - app/**/*
+win:
+  target:
+    - zip
+linux:
+  target:
+    - zip
+  category: Audio
+artifactName: intelligent-band-${version}-${platform}-${arch}.zip
