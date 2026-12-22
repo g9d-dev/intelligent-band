@@ -14,4 +14,4 @@ linux:
   target:
     - zip
   category: Audio
-artifactName: intelligent-band-${version}-${platform}-${arch}.zip
+artifactName: intelligent-band-${version}-${os}-${arch}.zip
